@@ -67,8 +67,12 @@ app/                 the app (open app/index.html through a local server)
 tools/               build scripts
 ```
 
-## Credits and licences
+## Licence
+
+The app's code and the house book are released under the [MIT License](LICENSE).
+The SRD rules data and the bundled libraries keep their own licences, listed below and in [NOTICE.md](NOTICE.md).
+
+## Credits
 
 - Rules content is from the **System Reference Document 5.1** by Wizards of the Coast LLC, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Structured data comes from [5e-bits/5e-database](https://github.com/5e-bits/5e-database) (MIT).
 - [jsPDF](https://github.com/parallax/jsPDF) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) and [PeerJS](https://github.com/peers/peerjs) (MIT) are included in `app/js/vendor/`.
-- Story tables, backgrounds and jokes in the house book are written for the show; see [NOTICE.md](NOTICE.md).
