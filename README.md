@@ -1,0 +1,74 @@
+# Comedians in a Dungeon
+
+Companion app for **Comedians in a Dungeon**, a live comedy D&D show: comedians play, a DM runs the game, and the audience shouts, votes and rolls along.
+
+**Live app:** https://ratko222.github.io/comedians-in-a-dungeon/
+
+## What it does
+
+| Tab | For |
+| --- | --- |
+| **Run** | The DM's phone during the show: initiative, tap-to-change HP, conditions, one-tap monster attacks, Ask the dice, wild magic, Roll for it, the show clock |
+| **Search** | Every spell, monster, item and rule from the D&D 5e SRD |
+| **Hero** | Ready-to-play characters, with a plain-English PDF sheet for comedians who have never played |
+| **Encounters** | Fights balanced for the party, with a “Make it ridiculous” reflavour |
+| **Story** | Adventure outlines and a one-hour bar-show plan with crowd prompts |
+| **Places** | Taverns, towns, dungeons, wilderness and NPCs |
+| **Dice** | Every die, advantage and disadvantage, any expression (`2d6+3`, `4d6kh3`, `d%`) |
+| **Crowd** | QR code for audience phones, live votes, crowd rolls, applause meter, printable audience cards |
+| **Settings** (gear) | The house book: every line the app uses, editable per device and shareable with the cast |
+
+Audience phones join by scanning the QR code (or typing the room code at `join.html`). They connect straight to the DM's device over WebRTC with [PeerJS](https://peerjs.com/): no accounts, no server of our own.
+
+## Run it locally
+
+No build step is needed to develop: the app is plain ES modules.
+
+```sh
+npm start            # serves app/ at http://localhost:8000
+```
+
+## Build
+
+```sh
+npm install
+npm run build        # dist/: minified, cache-safe file names, service worker for offline use
+npm run offline      # dist-offline/comedians-in-a-dungeon.html: one file, works with no internet
+```
+
+Pushing to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/pages.yml`). Any other static host works too: upload the contents of `dist/`.
+
+## Editing the lines
+
+Every joke, name and table line lives in [`app/data/house.json`](app/data/house.json), the *house book*. Each line can carry:
+
+- `by`: who wrote it (initials, “Show 1”)
+- `tone: "bar"`: only used when Settings → Tone is set to Bar
+- `cut`: why it was cut (it stays in the file so it can be restored)
+- `was`: what it said before an edit
+
+Three ways to change them:
+
+1. **On a device:** Settings → Lines. Changes stay on that device; export a file to share them.
+2. **For the whole cast:** keep a Google Sheet with columns `table, text, by, tone, cut`, publish it as CSV (File → Share → Publish to web), and paste the address into Settings → Shared list. Every device taps Refresh.
+3. **For everyone, permanently:** edit `app/data/house.json` and push.
+
+Tapping any generated line in the app offers Love / Cut / Edit. Settings collects what was loved and cut during shows, and keeps the crowd's answers from each show for “Last time on…” callbacks.
+
+## Project layout
+
+```
+app/                 the app (open app/index.html through a local server)
+  index.html         DM's app
+  join.html          audience phone page
+  js/                modules (main.js is the entry point)
+  data/              rules.json, compendium-*.json (SRD), house.json (the house book)
+  assets/            art and icons
+tools/               build scripts
+```
+
+## Credits and licences
+
+- Rules content is from the **System Reference Document 5.1** by Wizards of the Coast LLC, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Structured data comes from [5e-bits/5e-database](https://github.com/5e-bits/5e-database) (MIT).
+- [jsPDF](https://github.com/parallax/jsPDF) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) and [PeerJS](https://github.com/peers/peerjs) (MIT) are included in `app/js/vendor/`.
+- Story tables, backgrounds and jokes in the house book are written for the show; see [NOTICE.md](NOTICE.md).

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comedians in a Dungeon</title>
+  <meta name="theme-color" content="#2a1d33">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700;800&family=Inter:wght@400;500;600;700&family=Patrick+Hand&family=Patrick+Hand+SC&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap">
+  <link rel="preload" as="fetch" href="data/rules.json" crossorigin>
+  <link rel="preload" as="fetch" href="data/compendium-index.json" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead__art">
+      <img src="assets/banner.webp" srcset="assets/banner-sm.webp 728w, assets/banner.webp 1456w" sizes="(max-width: 560px) 100vw, 700px" width="1456" height="597"
+           alt="Comedians in a Dungeon (not the naughty kind of dungeon): a panicking wizard on a broomstick and a giant fish monster.">
+    </div>
+    <h1 class="visually-hidden">Comedians in a Dungeon</h1>
+    <button class="install-button" id="install-app" hidden>Install app</button>
+    <a class="settings-button" id="settings-button" href="#settings" aria-label="Settings and lines" title="Settings and lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.3 7.3 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.3 7.3 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.3 7.3 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.3 7.3 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></a>
+    <button class="help-button" id="help-button" aria-label="Show the tour" title="Show the tour">?</button>
+    <p class="toolbar__tagline">Rules · heroes · encounters · stories · dice</p>
+  </header>
+  <div class="update-banner" id="update-banner" hidden>
+    <button id="update-refresh">Update available — tap to refresh</button>
+    <button class="update-banner__close" id="update-dismiss" aria-label="Not now">×</button>
+  </div>
+  <div class="appbar">
+    <div class="toolbar">
+      <nav class="tab-bar" id="tab-bar" aria-label="Tools">
+        <button data-tab="run">Run</button>
+        <button data-tab="search">Search</button>
+        <button data-tab="hero">Hero</button>
+        <button data-tab="encounter">Encounters</button>
+        <button data-tab="story">Story</button>
+        <button data-tab="places">Places</button>
+        <button data-tab="dice">Dice</button>
+        <button data-tab="crowd">Crowd</button>
+      </nav>
+      <div class="quick-dice">
+        <button class="sound-toggle" aria-pressed="true" title="Sound is on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="sound-toggle__waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Sound on</span></button>
+        <button class="roll" data-roll="1d20" data-label="Quick d20">d20</button>
+        <button class="roll" data-roll="1d6" data-label="Quick d6">d6</button>
+        <button class="roll" data-roll="1d100" data-label="Quick d100">d%</button>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section id="tab-run" class="run-mode" hidden>
+      <div class="run-tools" id="run-tools">
+        <button class="button" id="ask-dice">Ask the dice</button>
+        <button class="button button--secondary" id="wild-magic">Wild magic</button>
+        <button class="button button--secondary" id="run-d20">d20</button>
+        <button class="crowd-call" data-crowd="crowd20" aria-pressed="false">Crowd 20 <small>unused</small></button>
+        <button class="crowd-call" data-crowd="crowd1" aria-pressed="false">Crowd 1 <small>unused</small></button>
+        <button class="sound-toggle" aria-pressed="true" title="Sound is on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="sound-toggle__waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Sound on</span></button>
+      </div>
+      <div class="roll-for-it" id="roll-for-it"></div>
+      <div class="run-banner" id="run-banner" role="status" aria-live="polite"></div>
+      <details class="run-lines" id="run-lines"></details>
+      <div id="run-sheet"></div>
+    </section>
+
+    <section id="tab-search">
+      <div class="search-bar">
+        <input id="search-input" type="search" placeholder="Search spells, monsters, items, rules…  ( / )" autocomplete="off" aria-label="Search">
+        <label><input type="checkbox" id="full-text"> Full text</label>
+      </div>
+      <nav class="category-bar" id="category-bar" aria-label="Categories"></nav>
+      <div class="compendium">
+        <div class="panel results-panel">
+          <div class="filter-bar" id="filter-bar"></div>
+          <ul class="results" id="results"></ul>
+        </div>
+        <div class="panel entry-panel" id="entry-panel">
+          <div id="entry"><p class="hint">Loading…</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-hero" hidden>
+      <div class="controls">
+        <label>Class <select id="hero-class"><option value="random">Any class</option></select></label>
+        <label>Level
+          <select id="hero-level">
+            <option value="random">Random (1–8)</option>
+            <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+            <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+            <option>11</option><option>12</option><option>13</option><option>14</option><option>15</option>
+            <option>16</option><option>17</option><option>18</option><option>19</option><option>20</option>
+          </select>
+        </label>
+        <label>Build
+          <select id="hero-mode">
+            <option value="classic">Classic (sensible)</option>
+            <option value="chaos">Chaos (anything goes)</option>
+          </select>
+        </label>
+        <label>Abilities
+          <select id="hero-scores">
+            <option value="array">Standard array</option>
+            <option value="roll">Roll 4d6, drop lowest</option>
+          </select>
+        </label>
+        <label class="checkbox"><input type="checkbox" id="hero-personality"> Add personality</label>
+        <button class="button" id="roll-hero">Roll a hero</button>
+        <button class="button button--secondary" id="add-to-party">+ Add to party</button>
+        <button class="button button--secondary" id="copy-hero">Copy as text</button>
+        <label>PDF style
+          <select id="export-style">
+            <option value="player">For comedians (plain English)</option>
+            <option value="full">Full D&amp;D sheet</option>
+          </select>
+        </label>
+        <button class="button button--secondary" id="export-pdf">Export PDF</button>
+        <span class="hint export-status" id="export-status" role="status" aria-live="polite"></span>
+      </div>
+      <div class="hero-layout">
+        <div id="hero-sheet"></div>
+        <aside class="sidebar">
+          <div class="panel">
+            <h3>Your party</h3>
+            <ul class="party-list" id="party-list"></ul>
+            <p class="hint">Saved in this browser. The encounter and story tools use your party's size and level.</p>
+          </div>
+          <div class="panel">
+            <h3>Tap to roll</h3>
+            <p class="hint">Every number in a box is a die roll: ability checks, saves, skills, attacks, damage. Results pop up at the bottom.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="tab-encounter" hidden>
+      <div class="controls">
+        <label>Party size <input id="party-size" type="number" min="1" max="10" placeholder="4"></label>
+        <label>Party level <input id="party-level" type="number" min="1" max="20" placeholder="3"></label>
+        <label>Difficulty
+          <select id="encounter-difficulty">
+            <option value="0">Easy</option>
+            <option value="1" selected>Medium</option>
+            <option value="2">Hard</option>
+            <option value="3">Deadly</option>
+          </select>
+        </label>
+        <label>Terrain <select id="encounter-terrain"></select></label>
+        <button class="button" id="build-encounter">Build encounter</button>
+      </div>
+      <div id="encounter-output"></div>
+    </section>
+
+    <section id="tab-story" hidden>
+      <div class="controls">
+        <label>Format
+          <select id="story-mode">
+            <option value="adventure">Adventure outline</option>
+            <option value="show">One-hour bar show</option>
+          </select>
+        </label>
+        <label>Terrain <select id="story-terrain"></select></label>
+        <button class="button" id="new-story">New adventure</button>
+        <span class="hint">Uses the party size and level from Encounters. ↻ rerolls one piece.</span>
+      </div>
+      <div id="story-output"></div>
+    </section>
+
+    <section id="tab-places" hidden>
+      <div class="place-buttons" id="place-buttons">
+        <button class="button" data-place="tavern">Tavern</button>
+        <button class="button" data-place="town">Town &amp; locals</button>
+        <button class="button" data-place="dungeon">Five-room dungeon</button>
+        <button class="button" data-place="wilderness">Wilderness spot</button>
+        <button class="button button--secondary" data-place="npcs">5 NPCs</button>
+      </div>
+      <div class="place-grid" id="place-output"></div>
+    </section>
+
+    <section id="tab-dice" hidden>
+      <div class="dice-layout">
+        <div class="panel">
+          <h3>Roll the bones</h3>
+          <div class="controls controls--tight">
+            <label>How many <input id="dice-count" type="number" min="1" max="100" value="1"></label>
+            <label>Modifier <input id="dice-modifier" type="number" min="-20" max="50" value="0"></label>
+            <label>d20 mode
+              <span class="segmented" id="d20-mode">
+                <button data-mode="" aria-pressed="true">Normal</button>
+                <button data-mode="adv" aria-pressed="false">Advantage</button>
+                <button data-mode="dis" aria-pressed="false">Disadvantage</button>
+              </span>
+            </label>
+          </div>
+          <div class="dice-tray" id="dice-tray"></div>
+          <form class="roll-form" id="roll-form">
+            <input id="dice-expression" placeholder="Any roll, e.g. 2d6+3" aria-label="Dice expression" autocomplete="off">
+            <button class="button">Roll</button>
+          </form>
+          <p class="hint">
+            Advantage and disadvantage apply to every d20 roll in the app, including taps on the hero sheet.
+            <button class="text-button" id="roll-abilities">Roll a set of ability scores</button>
+          </p>
+          <div class="roll-result" id="roll-result"><p class="hint">Tap a die.</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-heading">
+            <h3>History</h3>
+            <button class="sound-toggle" aria-pressed="true" title="Sound is on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="sound-toggle__waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Sound on</span></button>
+            <button class="text-button" id="clear-history">Clear</button>
+          </div>
+          <ul class="roll-history" id="roll-history"></ul>
+        </div>
+      </div>
+    </section>
+    <section id="tab-settings" hidden>
+      <h2 class="settings-title">Settings and lines</h2>
+      <p class="hint settings-intro">Everything here changes this device only. To give the whole cast the same lines, export a file and import it on each device, or set up a shared list.</p>
+      <div class="settings-layout">
+        <div class="panel">
+          <h3>The show</h3>
+          <div class="controls controls--tight">
+            <label>Tone
+              <span class="segmented">
+                <button data-tone="clean" aria-pressed="true">Clean</button>
+                <button data-tone="bar" aria-pressed="false">Bar</button>
+              </span>
+            </label>
+            <label>Your initials <input id="book-initials" autocomplete="off" maxlength="12" placeholder="e.g. MK"></label>
+          </div>
+          <p class="hint">Bar adds the lines marked “Bar only”. Your initials go on lines you add, so you can see whose voice is in the tables.</p>
+          <div class="button-row"><button class="button button--secondary" id="new-night">Start a new night</button></div>
+          <p class="hint" id="night-status">No line repeats within a night (12 hours), until a table runs out. Start a new night before a show.</p>
+        </div>
+
+        <div class="panel">
+          <h3>Shared list</h3>
+          <p class="hint">One list for the whole cast: put a file exported below online, or use a Google Sheet (File → Share → Publish to web → CSV) with columns <code>table, text, by, tone, cut</code>. Each device then taps Refresh.</p>
+          <div class="controls controls--tight">
+            <label class="settings-wide">Address of the shared list <input id="shared-url" type="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/…/pub?output=csv"></label>
+            <label class="checkbox"><input type="checkbox" id="shared-auto"> Check for new lines when the app opens</label>
+          </div>
+          <div class="button-row"><button class="button" id="shared-refresh">Refresh now</button></div>
+          <p class="hint" id="shared-status"></p>
+        </div>
+
+        <div class="panel">
+          <h3>Share and back up</h3>
+          <div class="button-row">
+            <button class="button button--secondary" id="export-edits">Export my edits</button>
+            <button class="button button--secondary" id="export-all">Export all lines</button>
+            <button class="button button--secondary" id="export-csv">Export as spreadsheet</button>
+            <label class="button button--secondary file-button">Import a file<input type="file" id="import-file" accept=".json,.csv,application/json,text/csv"></label>
+          </div>
+          <div class="button-row"><button class="text-button" id="reset-edits">Undo all my edits on this device</button></div>
+          <p class="hint" id="share-status">Files work both ways: export here, edit in a spreadsheet if you like, import on any device.</p>
+        </div>
+
+        <div class="panel settings-editor">
+          <h3>Lines</h3>
+          <div class="controls controls--tight">
+            <label class="settings-wide">Table <select id="table-picker"></select></label>
+          </div>
+          <p class="hint" id="table-hint"></p>
+          <p class="table-meta"><span id="table-source"></span> <span id="table-count"></span></p>
+          <div class="button-row">
+            <button class="button" id="add-line">+ Add a line</button>
+            <button class="button button--secondary" id="reset-table" hidden>Reset this table</button>
+          </div>
+          <ol class="line-list" id="line-list"></ol>
+        </div>
+
+        <div class="panel">
+          <h3>Cut and Love</h3>
+          <p class="hint">What you tapped during shows. After a few nights you know which lines nobody uses.</p>
+          <ul class="marks-list" id="marks-list"></ul>
+          <div class="button-row">
+            <button class="button button--secondary" id="export-marks">Export the list</button>
+            <button class="text-button" id="clear-marks">Clear</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Crowd answers</h3>
+          <p class="hint">The crowd’s answers from each show. The next show plan offers a “Last time on…” callback from the latest one.</p>
+          <ul class="archive-list" id="archive-list"></ul>
+          <div class="button-row"><button class="button button--secondary" id="export-archive">Export as spreadsheet</button></div>
+        </div>
+      </div>
+    </section>
+    <section id="tab-crowd" hidden>
+      <div class="crowd-layout">
+        <div class="panel">
+          <h3>Phones in the room</h3>
+          <p class="hint" id="crowd-status">Starting the room…</p>
+          <div class="crowd-join">
+            <div class="crowd-qr" id="crowd-qr"></div>
+            <div>
+              <p class="crowd-join__title">Scan to join the show</p>
+              <p class="room-code">Room code <strong id="room-code">·····</strong></p>
+              <p class="crowd-url" id="crowd-join-url"></p>
+              <div class="controls controls--tight">
+                <label>Audience page <input id="join-page" type="url" autocomplete="off"></label>
+              </div>
+              <div class="button-row">
+                <button class="button button--small button--secondary" id="new-room-code">New room code</button>
+              </div>
+              <p class="hint">Phones connect straight to this device. No app, no account. They can also open the audience page and type the room code.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Crowd vote</h3>
+          <div class="chip-row" id="poll-presets"></div>
+          <div class="controls controls--tight poll-form">
+            <label class="poll-form__question">Question <input id="poll-question" placeholder="What happens next?" autocomplete="off"></label>
+            <label>Option 1 <input data-poll-option autocomplete="off"></label>
+            <label>Option 2 <input data-poll-option autocomplete="off"></label>
+            <label>Option 3 <input data-poll-option autocomplete="off"></label>
+            <label>Option 4 <input data-poll-option autocomplete="off"></label>
+          </div>
+          <div class="button-row">
+            <button class="button" id="start-vote">Start vote</button>
+            <button class="button button--secondary" id="close-vote">Close vote</button>
+          </div>
+          <div id="vote-results"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Crowd roll</h3>
+          <div class="controls controls--tight">
+            <label>Die
+              <select id="crowd-die"><option value="20">d20</option><option value="6">d6</option><option value="12">d12</option><option value="100">d100</option></select>
+            </label>
+            <label>Crowd size <input id="crowd-size" type="number" min="1" max="500" value="40"></label>
+          </div>
+          <div class="button-row">
+            <button class="button" id="start-crowd-roll">Everyone roll (phones)</button>
+            <button class="button button--secondary" id="stop-crowd-roll">Stop</button>
+            <button class="button button--secondary" id="simulate-crowd">Roll for the whole room</button>
+          </div>
+          <div id="crowd-roll-results"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Audience cards</h3>
+          <p class="hint">Eight cards to hand out before the show (Crowd 20, Crowd 1, Good Person, Chaotic, Wild Magic, Heckle, Plot Twist, Standing Ovation), plus the Wild Magic table for you.</p>
+          <div class="button-row">
+            <button class="button" id="export-cards">Print audience cards (PDF)</button>
+            <button class="button button--secondary" id="crowd-wild-magic">Roll wild magic</button>
+          </div>
+          <p class="hint" id="cards-status" role="status" aria-live="polite"></p>
+          <p class="wild-result" id="crowd-wild-result" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <section class="cast" aria-labelledby="cast-title">
+    <h2 class="cast__title" id="cast-title">The usual suspects</h2>
+    <ul class="cast-parade" id="cast-parade"></ul>
+  </section>
+
+  <footer class="site-footer">
+    The Comedians in a Dungeon companion app. Rules content is from the System Reference Document 5.1 by Wizards of the Coast LLC,
+    licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode">CC BY 4.0</a>; structured data from
+    <a href="https://github.com/5e-bits/5e-database">5e-bits/5e-database</a> (MIT). Story tables, backgrounds and jokes are original to this app.
+  </footer>
+
+  <div class="roll-toast" id="roll-toast" role="status" aria-live="polite"></div>
+</body>
+</html>

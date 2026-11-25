@@ -1,0 +1,13 @@
+{
+  "name": "comedians-in-a-dungeon",
+  "private": true,
+  "description": "Companion app for Comedians in a Dungeon, a live comedy D&D show.",
+  "scripts": {
+    "start": "python3 -m http.server 8000 --directory app",
+    "build": "python3 tools/build_web.py app dist",
+    "offline": "python3 tools/build_offline.py app dist-offline/comedians-in-a-dungeon.html"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}

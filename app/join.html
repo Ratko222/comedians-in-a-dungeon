@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2a1d33">
+  <title>Join the show · Comedians in a Dungeon</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@800&family=Inter:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="join.css">
+  <script type="module" src="js/join.js"></script>
+</head>
+<body>
+  <header class="join-header">
+    <img src="assets/banner-sm.webp" width="728" height="298" alt="Comedians in a Dungeon">
+  </header>
+  <main class="join-stage">
+    <p class="join-status" id="join-status" role="status">Connecting…</p>
+    <div id="join-cards"></div>
+    <form class="join-card join-code" id="join-code" hidden>
+      <h2>Join the show</h2>
+      <label for="room-input">Room code from the DM</label>
+      <input id="room-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC12">
+      <button class="join-button">Join</button>
+    </form>
+  </main>
+</body>
+</html>
