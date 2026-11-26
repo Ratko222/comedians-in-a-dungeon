@@ -562,10 +562,16 @@ export function initHero() {
   });
 
   $('#hero-personality').checked = storage.read('show-personality', false);
-  $('#export-style').value = storage.read('export-style', 'player');
+  // The classic sheet is the default. (Devices that remembered an older choice start over once.)
+  if (!storage.read('export-style-v2')) {
+    storage.write('export-style', null);
+    storage.write('export-style-v2', true);
+  }
+  const chosen = storage.read('export-style');
+  $('#export-style').value = ['classic', 'official', 'player'].includes(chosen) ? chosen : 'classic';
   // Once the DM has loaded the official sheet, it becomes the default export.
   loadTemplate().then((template) => {
-    if (template && !storage.read('export-style')) $('#export-style').value = 'official';
+    if (template && !chosen) $('#export-style').value = 'official';
   });
   $('#export-style').addEventListener('change', () => storage.write('export-style', $('#export-style').value));
   $('#hero-personality').addEventListener('change', () => {

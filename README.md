@@ -10,7 +10,7 @@ Companion app for **Comedians in a Dungeon**, a live comedy D&D show: comedians 
 | --- | --- |
 | **Run** | The DM's phone during the show: initiative, tap-to-change HP, conditions, one-tap monster attacks, Ask the dice, wild magic, Roll for it, the show clock |
 | **Search** | Every spell, monster, item and rule from the D&D 5e SRD |
-| **Hero** | Ready-to-play characters, exported as a plain-English sheet for comedians who have never played, a full sheet, or the official 5E character sheet filled in |
+| **Hero** | Ready-to-play characters, exported as a classic 5E character sheet, a plain-English sheet for comedians who have never played, or the official 5E sheet filled in |
 | **Encounters** | Fights balanced for the party, with a “Make it ridiculous” reflavour |
 | **Story** | Adventure outlines and a one-hour bar-show plan with crowd prompts |
 | **Places** | Taverns, towns, dungeons, wilderness and NPCs |

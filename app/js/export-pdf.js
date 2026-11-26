@@ -592,7 +592,12 @@ export async function exportHeroPdf(hero, options) {
       saveFile(fileName(hero, 'official'), await buildOfficialSheet(hero, template.bytes, options));
       return 'PDF saved.';
     }
-    saveFile(fileName(hero, options?.style), await buildHeroPdf(hero, options));
+    if (options?.style === 'player') {
+      saveFile(fileName(hero, 'player'), await buildHeroPdf(hero, options));
+      return 'PDF saved.';
+    }
+    const { buildClassicSheet } = await import('./classic-sheet.js');
+    saveFile(fileName(hero, 'classic'), await buildClassicSheet(hero, options));
     return 'PDF saved.';
   } catch (error) {
     console.error(error);

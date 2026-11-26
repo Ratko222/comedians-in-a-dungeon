@@ -298,8 +298,8 @@ export function initSettings() {
   $('#template-remove').addEventListener('click', async () => {
     await removeTemplate();
     if ($('#export-style').value === 'official') {
-      $('#export-style').value = 'player';
-      storage.write('export-style', 'player');
+      $('#export-style').value = 'classic';
+      storage.write('export-style', 'classic');
     }
     renderTemplate();
   });
