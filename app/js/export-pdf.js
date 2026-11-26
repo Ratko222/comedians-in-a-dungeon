@@ -1,5 +1,6 @@
 import { CLASS_PORTRAITS } from './art.js';
 import { data } from './data.js';
+import { loadTemplate } from './template-store.js';
 import { plainSpells } from './plain-spells.js';
 import { ABILITIES, ABILITY_NAMES, assetUrl, describeResource, downloadFile, loadScript, ordinal, signed } from './util.js';
 
@@ -584,6 +585,13 @@ export const saveFile = downloadFile;
 // Returns a short status line for the UI.
 export async function exportHeroPdf(hero, options) {
   try {
+    if (options?.style === 'official') {
+      const template = await loadTemplate();
+      if (!template) return 'Load the official sheet PDF in Settings → Character sheet first.';
+      const { buildOfficialSheet } = await import('./official-sheet.js');
+      saveFile(fileName(hero, 'official'), await buildOfficialSheet(hero, template.bytes, options));
+      return 'PDF saved.';
+    }
     saveFile(fileName(hero, options?.style), await buildHeroPdf(hero, options));
     return 'PDF saved.';
   } catch (error) {

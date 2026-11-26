@@ -3,3 +3,6 @@ dist/
 dist-offline/
 *.zip
 .DS_Store
+
+# Never commit the official character sheet (personal-use only)
+*CharacterSheet*.pdf

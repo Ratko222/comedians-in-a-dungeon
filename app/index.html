@@ -118,6 +118,7 @@
           <select id="export-style">
             <option value="player">For comedians (plain English)</option>
             <option value="full">Full D&amp;D sheet</option>
+            <option value="official">Official 5E sheet (your PDF)</option>
           </select>
         </label>
         <button class="button button--secondary" id="export-pdf">Export PDF</button>
@@ -248,6 +249,16 @@
           </div>
           <div class="button-row"><button class="button" id="shared-refresh">Refresh now</button></div>
           <p class="hint" id="shared-status"></p>
+        </div>
+
+        <div class="panel">
+          <h3>Character sheet</h3>
+          <p class="hint">Load the official fillable 5E character sheet (<code>5E_CharacterSheet_Fillable.pdf</code>) and Export PDF on the Hero tab fills it in: stats, skills, attacks, features and spells. The PDF stays on this device; it isn’t part of the app.</p>
+          <p id="template-status">No sheet loaded: Export uses the app’s own sheets.</p>
+          <div class="button-row">
+            <label class="button file-button">Load the PDF<input type="file" id="template-file" accept="application/pdf,.pdf"></label>
+            <button class="text-button" id="template-remove" hidden>Remove</button>
+          </div>
         </div>
 
         <div class="panel">

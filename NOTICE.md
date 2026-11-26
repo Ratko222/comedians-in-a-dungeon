@@ -17,9 +17,14 @@ The SRD data was converted from https://github.com/5e-bits/5e-database, MIT Lice
 | File | Project | Licence |
 | --- | --- | --- |
 | `jspdf.umd.min.js` | jsPDF 2.5.1, https://github.com/parallax/jsPDF | MIT |
+| `pdf-lib.min.js` | pdf-lib 1.17.1, https://github.com/Hopding/pdf-lib | MIT |
 | `qrcode.js` | qrcode-generator 1.4.4, https://github.com/kazuhikoarase/qrcode-generator | MIT |
 | `peerjs.min.js` | PeerJS 1.5.4, https://github.com/peers/peerjs | MIT |
 
 ## Fonts
 
 Loaded from Google Fonts: Grenze Gotisch, Inter, Patrick Hand, Spectral (SIL Open Font License 1.1).
+
+## Not included: the official character sheet
+
+The fillable 5E character sheet is © Wizards of the Coast LLC, with permission to photocopy for personal use only. It is not part of this repository; each user loads their own copy in the app's Settings.

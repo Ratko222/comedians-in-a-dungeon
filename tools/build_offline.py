@@ -44,6 +44,7 @@ scripts = "\n".join([
     f"<script>{inline_js((SITE / 'js/vendor/jspdf.umd.min.js').read_text())}</script>",
     f"<script>{inline_js((SITE / 'js/vendor/qrcode.js').read_text())}</script>",
     f"<script>{inline_js((SITE / 'js/vendor/peerjs.min.js').read_text())}</script>",
+    f"<script>{inline_js((SITE / 'js/vendor/pdf-lib.min.js').read_text())}</script>",
     f"<script>{inline_js(bundle)}</script>",
 ])
 html = html.replace("</body>", f"{scripts}\n</body>")

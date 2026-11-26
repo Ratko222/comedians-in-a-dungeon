@@ -6,7 +6,8 @@ import {
   onBookChange, readBookFile, refreshShared, resetAllEdits, resetTable, saveTable, setSetting, setSharedSource,
   sharedSource, source, tableInfo, tableKeys,
 } from './book.js';
-import { $, $$, downloadFile, escapeHtml } from './util.js';
+import { loadTemplate, removeTemplate, saveTemplate } from './template-store.js';
+import { $, $$, downloadFile, escapeHtml, storage } from './util.js';
 
 const SOURCE_TEXT = {
   app: 'Using the app’s lines.',
@@ -152,7 +153,33 @@ function renderShow() {
   $('#book-initials').value = getSetting('initials') ?? '';
 }
 
+/* The official character sheet */
+
+async function renderTemplate() {
+  const template = await loadTemplate();
+  $('#template-status').textContent = template
+    ? `Loaded: ${template.name}. Export PDF on the Hero tab fills it in.`
+    : 'No sheet loaded: Export uses the app’s own sheets.';
+  $('#template-remove').hidden = !template;
+}
+
+async function loadTemplateFile(file) {
+  $('#template-status').textContent = 'Checking the PDF…';
+  try {
+    const bytes = await file.arrayBuffer();
+    const { checkTemplate } = await import('./official-sheet.js');
+    await checkTemplate(bytes);
+    await saveTemplate(file.name, bytes);
+    storage.write('export-style', 'official');
+    $('#export-style').value = 'official';
+    renderTemplate();
+  } catch (error) {
+    $('#template-status').textContent = error.message.startsWith('That PDF') ? error.message : `Couldn’t use that file: ${error.message}`;
+  }
+}
+
 export function renderSettings() {
+  renderTemplate();
   if (!currentKey || !tableKeys().includes(currentKey)) currentKey = tableKeys()[0];
   renderShow();
   renderShared();
@@ -260,6 +287,21 @@ export function initSettings() {
     resetAllEdits();
     status('#share-status', 'Back to the shared or app lines everywhere.');
     openTable(currentKey);
+  });
+
+  // Character sheet
+  $('#template-file').addEventListener('change', (event) => {
+    const [file] = event.target.files;
+    if (file) loadTemplateFile(file);
+    event.target.value = '';
+  });
+  $('#template-remove').addEventListener('click', async () => {
+    await removeTemplate();
+    if ($('#export-style').value === 'official') {
+      $('#export-style').value = 'player';
+      storage.write('export-style', 'player');
+    }
+    renderTemplate();
   });
 
   // Feedback and archive

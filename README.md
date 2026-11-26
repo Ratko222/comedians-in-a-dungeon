@@ -10,7 +10,7 @@ Companion app for **Comedians in a Dungeon**, a live comedy D&D show: comedians 
 | --- | --- |
 | **Run** | The DM's phone during the show: initiative, tap-to-change HP, conditions, one-tap monster attacks, Ask the dice, wild magic, Roll for it, the show clock |
 | **Search** | Every spell, monster, item and rule from the D&D 5e SRD |
-| **Hero** | Ready-to-play characters, with a plain-English PDF sheet for comedians who have never played |
+| **Hero** | Ready-to-play characters, exported as a plain-English sheet for comedians who have never played, a full sheet, or the official 5E character sheet filled in |
 | **Encounters** | Fights balanced for the party, with a “Make it ridiculous” reflavour |
 | **Story** | Adventure outlines and a one-hour bar-show plan with crowd prompts |
 | **Places** | Taverns, towns, dungeons, wilderness and NPCs |
@@ -37,6 +37,10 @@ npm run offline      # dist-offline/comedians-in-a-dungeon.html: one file, works
 ```
 
 Pushing to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/pages.yml`). Any other static host works too: upload the contents of `dist/`.
+
+## The official character sheet
+
+Export can fill in the official fillable 5E character sheet (`5E_CharacterSheet_Fillable.pdf` from Wizards of the Coast). That PDF only allows copying for personal use, so it is not included here: load your own copy once in Settings → Character sheet. It is kept in that browser only, and Export PDF on the Hero tab then fills its form fields (stats, saves, skills, attacks, proficiencies, features and the spell page). The fields stay editable.
 
 ## Editing the lines
 
@@ -75,4 +79,4 @@ The SRD rules data and the bundled libraries keep their own licences, listed bel
 ## Credits
 
 - Rules content is from the **System Reference Document 5.1** by Wizards of the Coast LLC, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Structured data comes from [5e-bits/5e-database](https://github.com/5e-bits/5e-database) (MIT).
-- [jsPDF](https://github.com/parallax/jsPDF) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) and [PeerJS](https://github.com/peers/peerjs) (MIT) are included in `app/js/vendor/`.
+- [jsPDF](https://github.com/parallax/jsPDF) (MIT), [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) and [PeerJS](https://github.com/peers/peerjs) (MIT) are included in `app/js/vendor/`.

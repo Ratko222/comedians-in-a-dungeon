@@ -1,5 +1,6 @@
 import { CLASS_PORTRAITS, decorativeImage } from './art.js';
 import { draw, drawText, lineHtml } from './book.js';
+import { loadTemplate } from './template-store.js';
 import { builds, comicSpells, kits, raceFits, spellPicks } from './content.js';
 import { data, entryLink } from './data.js';
 import { rollButton } from './dice.js';
@@ -562,6 +563,10 @@ export function initHero() {
 
   $('#hero-personality').checked = storage.read('show-personality', false);
   $('#export-style').value = storage.read('export-style', 'player');
+  // Once the DM has loaded the official sheet, it becomes the default export.
+  loadTemplate().then((template) => {
+    if (template && !storage.read('export-style')) $('#export-style').value = 'official';
+  });
   $('#export-style').addEventListener('change', () => storage.write('export-style', $('#export-style').value));
   $('#hero-personality').addEventListener('change', () => {
     storage.write('show-personality', includePersonality());
