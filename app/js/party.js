@@ -19,10 +19,10 @@ export function addToParty(hero) {
   save();
 }
 
-export function renamePartyMember(id, name) {
-  const member = party.find((m) => m.id === id);
-  if (!member) return;
-  member.name = name;
+// After an edit: the party keeps the edited hero.
+export function updatePartyMember(hero) {
+  if (!isInParty(hero)) return;
+  party = party.map((m) => (m.id === hero.id ? hero : m));
   save();
 }
 

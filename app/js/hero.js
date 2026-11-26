@@ -4,7 +4,9 @@ import { loadTemplate } from './template-store.js';
 import { builds, comicSpells, kits, raceFits, spellPicks } from './content.js';
 import { data, entryLink } from './data.js';
 import { rollButton } from './dice.js';
-import { addToParty, isInParty, onPartyChange, party, removeFromParty, renamePartyMember } from './party.js';
+import { applyEdit, renderEditor, resetToGenerated } from './hero-editor.js';
+import { addToParty, isInParty, onPartyChange, party, removeFromParty, updatePartyMember } from './party.js';
+import { defaultProficiencies, initiativeOf, passiveOf, showsWho, subclassLabel } from './sheet-values.js';
 import {
   $, ABILITIES, ABILITY_NAMES, abilityModifier, describeResource, escapeHtml, ordinal, pick, randomInt, shuffle, signed, storage,
 } from './util.js';
@@ -326,6 +328,7 @@ export function generateHero({ classChoice = 'random', levelChoice = '3', mode =
 
 function spellTag(id, spellcasting) {
   const spell = data.rules.spells[id];
+  if (!spell) return `<span class="spell-tag">${escapeHtml(id)}</span>`; // typed in by hand
   const always = spellcasting.alwaysPrepared.includes(id);
   const classes = ['spell-tag', always && 'spell-tag--always', spellcasting.comicPick === id && 'spell-tag--comic'].filter(Boolean).join(' ');
   const title = [spell.school, spell.castingTime, spell.range, spell.concentration && 'concentration'].filter(Boolean).join(' · ');
@@ -360,7 +363,8 @@ function spellPanel(hero) {
   </section>`;
 }
 
-function renderSheet(hero, { includePersonality = false } = {}) {
+function renderSheet(hero, options = {}) {
+  const includePersonality = showsWho(hero, options.includePersonality);
   const { skills: skillAbilities } = data.rules;
   const save = (a) => hero.mods[a] + (hero.saves.includes(a) ? hero.proficiency : 0);
   const skillBonus = (s) =>
@@ -407,7 +411,7 @@ function renderSheet(hero, { includePersonality = false } = {}) {
     `<li><span class="feature-list__level">${f.level}</span>${entryLink('features', f.id, f.name)}${f.fromSubclass ? ` <small>${escapeHtml(hero.subclassName)}</small>` : ''}</li>`,
   ).join('');
 
-  const passivePerception = 10 + skillBonus('perception');
+  const passivePerception = passiveOf(hero);
   const traits = hero.raceTraits.length ? hero.raceTraits.map((t) => escapeHtml(t.name)).join(', ') : '+1 to every ability score';
 
   return `<div class="sheet">
@@ -416,13 +420,14 @@ function renderSheet(hero, { includePersonality = false } = {}) {
       <div>
         <h2 class="hero-name"><input class="hero-name__input" data-hero-name value="${escapeHtml(hero.name)}" placeholder="Name your hero" aria-label="Hero name (optional)" autocomplete="off" spellcheck="false"></h2>
         <p class="hero-line">Level ${hero.level} ${entryLink('races', hero.raceId, hero.raceName)} ${entryLink('classes', hero.classId, hero.className)}${
-          hero.subclass ? ` · ${entryLink('subclasses', hero.subclass.id, hero.subclass.name)}` : ''}</p>
+          subclassLabel(hero) ? ` · ${entryLink('subclasses', hero.subclass?.id, subclassLabel(hero))}` : ''}${hero.alignment ? ` · ${escapeHtml(hero.alignment)}` : ''}</p>
         <p class="hero-build">${subtitle}</p>
+        <button class="button button--secondary button--small hero-edit-button" data-edit-hero>✎ Edit anything</button>
       </div>
       <div class="vitals">
         <div class="vital"><strong>${hero.armorClass}</strong><span>Armor Class</span></div>
         <div class="vital"><strong>${hero.hitPoints}</strong><span>Hit Points</span></div>
-        <div class="vital">${d20(hero.mods.dex, `${hero.name || 'Hero'} initiative`)}<span>Initiative</span></div>
+        <div class="vital">${d20(initiativeOf(hero), `${hero.name || 'Hero'} initiative`)}<span>Initiative</span></div>
         <div class="vital"><strong>${hero.speed}</strong><span>Speed (ft.)</span></div>
         <div class="vital"><strong>+${hero.proficiency}</strong><span>Proficiency</span></div>
         <div class="vital"><strong>${passivePerception}</strong><span>Passive Perception</span></div>
@@ -488,10 +493,10 @@ function drawBackground(skillIds) {
 
 function heroAsText(hero, includePersonality) {
   const spellNames = hero.spellcasting
-    ? [...hero.spellcasting.cantrips, ...Object.values(hero.spellcasting.byLevel).flat()].map((id) => data.rules.spells[id].name)
+    ? [...hero.spellcasting.cantrips, ...Object.values(hero.spellcasting.byLevel).flat()].map((id) => data.rules.spells[id]?.name ?? id)
     : [];
   return [
-    `${hero.name ? `${hero.name} — ` : ''}Level ${hero.level} ${hero.raceName} ${hero.className}${hero.subclass ? ` (${hero.subclass.name})` : ''}`,
+    `${hero.name ? `${hero.name} — ` : ''}Level ${hero.level} ${hero.raceName} ${hero.className}${subclassLabel(hero) ? ` (${subclassLabel(hero)})` : ''}`,
     `AC ${hero.armorClass} · HP ${hero.hitPoints} · Speed ${hero.speed} · Prof +${hero.proficiency}`,
     ABILITIES.map((a) => `${a.toUpperCase()} ${hero.scores[a]} (${signed(hero.mods[a])})`).join(' · '),
     `Skills: ${hero.skills.join(', ')}`,
@@ -507,10 +512,32 @@ function heroAsText(hero, includePersonality) {
 let currentHero = null;
 const includePersonality = () => $('#hero-personality').checked;
 
+let editing = false;
+
 function showHero(hero) {
   currentHero = hero;
-  $('#hero-sheet').innerHTML = renderSheet(hero, { includePersonality: includePersonality() });
+  storage.write('current-hero', hero); // edits survive a reload
+  $('#hero-sheet').innerHTML = editing
+    ? renderEditor(hero, { proficienciesDefault: defaultProficiencies(hero) })
+    : renderSheet(hero, { includePersonality: includePersonality() });
   $('#add-to-party').textContent = isInParty(hero) ? '✓ In party' : '+ Add to party';
+}
+
+// After typing in the editor: save, and refresh the few numbers shown beside the fields.
+function afterEdit() {
+  storage.write('current-hero', currentHero);
+  updatePartyMember(currentHero);
+  for (const a of ABILITIES) {
+    const mod = $(`[data-edit="score:${a}"]`)?.closest('.edit-ability')?.querySelector('.edit-ability__mod');
+    if (mod) mod.textContent = signed(currentHero.mods[a]);
+  }
+  const hint = (key, text) => { const input = $(`[data-edit="${key}"]`); if (input) input.placeholder = text; };
+  hint('proficiency', `${currentHero.proficiency} (from level)`);
+  hint('initiative', `${signed(currentHero.mods.dex)} (Dex)`);
+  if (currentHero.spellcasting) {
+    hint('spellDC', `${currentHero.spellcasting.saveDC} (worked out)`);
+    hint('spellAttack', `${signed(currentHero.spellcasting.attackBonus)} (worked out)`);
+  }
 }
 
 function renderParty() {
@@ -523,6 +550,7 @@ function renderParty() {
 }
 
 function rollHero() {
+  editing = false;
   showHero(generateHero({
     classChoice: $('#hero-class').value,
     levelChoice: $('#hero-level').value,
@@ -532,12 +560,49 @@ function rollHero() {
 }
 
 export function initHero() {
-  // The optional name box on the sheet. The party list catches up when typing stops.
-  $('#hero-sheet').addEventListener('input', (event) => {
-    if (event.target.matches('[data-hero-name]') && currentHero) currentHero.name = event.target.value.trim();
+  // The optional name box on the sheet, and every field of the editor.
+  const sheet = $('#hero-sheet');
+  sheet.addEventListener('input', (event) => {
+    if (!currentHero) return;
+    if (event.target.matches('[data-hero-name]')) {
+      currentHero.name = event.target.value.trim();
+      storage.write('current-hero', currentHero);
+    }
+    const key = event.target.dataset.edit;
+    if (key && event.target.type !== 'checkbox' && event.target.tagName !== 'SELECT') {
+      applyEdit(currentHero, key, event.target.value);
+      afterEdit();
+    }
   });
-  $('#hero-sheet').addEventListener('change', (event) => {
-    if (event.target.matches('[data-hero-name]') && currentHero && isInParty(currentHero)) renamePartyMember(currentHero.id, currentHero.name);
+  sheet.addEventListener('change', (event) => {
+    if (!currentHero) return;
+    if (event.target.matches('[data-hero-name]')) updatePartyMember(currentHero);
+    const key = event.target.dataset.edit;
+    if (key && (event.target.type === 'checkbox' || event.target.tagName === 'SELECT')) {
+      applyEdit(currentHero, key, event.target.value, event.target.checked);
+      afterEdit();
+    }
+  });
+  sheet.addEventListener('click', (event) => {
+    if (!currentHero) return;
+    if (event.target.closest('[data-edit-hero]')) {
+      editing = true;
+      showHero(currentHero);
+      sheet.scrollIntoView({ block: 'start' });
+      return;
+    }
+    const action = event.target.closest('[data-edit-action]')?.dataset.editAction;
+    if (!action) return;
+    if (action === 'done') {
+      editing = false;
+      showHero(currentHero);
+      sheet.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (action === 'reset') resetToGenerated(currentHero);
+    else applyEdit(currentHero, action);
+    updatePartyMember(currentHero);
+    showHero(currentHero);
   });
   const { classes } = data.rules;
   $('#hero-class').innerHTML = '<option value="random">Any class</option>' +
@@ -564,7 +629,7 @@ export function initHero() {
 
   $('#copy-hero').addEventListener('click', ({ currentTarget: button }) => {
     if (!currentHero) return;
-    navigator.clipboard.writeText(heroAsText(currentHero, includePersonality())).then(
+    navigator.clipboard.writeText(heroAsText(currentHero, showsWho(currentHero, includePersonality()))).then(
       () => (button.textContent = 'Copied'),
       () => (button.textContent = 'Copy failed'),
     );
@@ -602,6 +667,13 @@ export function initHero() {
 
   onPartyChange(renderParty);
   renderParty();
-  rollHero();
+  // Come back to the last hero (with any edits); roll a fresh one the first time.
+  const saved = storage.read('current-hero');
+  try {
+    if (saved?.scores && saved?.mods) showHero(saved);
+    else rollHero();
+  } catch {
+    rollHero();
+  }
 }
 

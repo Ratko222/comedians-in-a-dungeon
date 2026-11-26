@@ -12,17 +12,26 @@ export const SKILLS = [
 ];
 
 const ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
+
+// Values a person may have typed over in the hero editor.
+export const skillBonusOf = (hero, skill) => hero.mods[data.rules.skills[skill]]
+  + (hero.skills.includes(skill) ? hero.proficiency : 0) + (hero.expertise.includes(skill) ? hero.proficiency : 0);
+export const initiativeOf = (hero) => hero.overrides?.initiative ?? hero.mods.dex;
+export const passiveOf = (hero) => hero.overrides?.passive ?? 10 + skillBonusOf(hero, 'perception');
+export const subclassLabel = (hero) => (hero.subclass || hero.overrides?.subclass ? hero.subclassName : '');
+// “Who they are” shows when the box is ticked, or when someone filled it in by hand.
+export const showsWho = (hero, ticked) => Boolean(ticked || hero.showWhoTheyAre);
 const spellName = (id) => data.rules.spells[id]?.name ?? id;
 
-export function sheetValues(hero, { includePersonality = false } = {}) {
-  const skillBonus = (skill) => hero.mods[data.rules.skills[skill]]
-    + (hero.skills.includes(skill) ? hero.proficiency : 0) + (hero.expertise.includes(skill) ? hero.proficiency : 0);
+export function sheetValues(hero, options = {}) {
+  const includePersonality = showsWho(hero, options.includePersonality);
+  const skillBonus = (skill) => skillBonusOf(hero, skill);
   const s = hero.spellcasting;
 
   const features = [
     ...(hero.raceTraits ?? []).map((t) => `${t.name ?? t} (${hero.raceName})`),
     hero.fightingStyle && `Fighting Style: ${hero.fightingStyle}`,
-    ...hero.features.filter((f) => !/^ability score improvement/i.test(f.name)).map((f) => `${f.name} (level ${f.level})`),
+    ...hero.features.filter((f) => !/^ability score improvement/i.test(f.name)).map((f) => (f.level ? `${f.name} (level ${f.level})` : f.name)),
     ...(hero.resources ?? []).map(([key, value]) => {
       const { label, value: amount } = describeResource(key, value);
       return amount ? `${label}: ${amount}` : label;
@@ -30,16 +39,18 @@ export function sheetValues(hero, { includePersonality = false } = {}) {
   ].filter(Boolean);
 
   const proficiencies = data.rules.classes[hero.classId]?.proficiencies ?? [];
+  const proficienciesLine = hero.proficienciesText ?? (proficiencies.length ? `Proficiencies: ${proficiencies.join(', ')}.` : '');
 
   return {
     name: hero.name,
-    classLevel: `${hero.className} ${hero.level}${hero.subclassName && hero.level >= hero.subclassLevel ? ` (${hero.subclassName})` : ''}`,
+    classLevel: `${hero.className} ${hero.level}${subclassLabel(hero) ? ` (${subclassLabel(hero)})` : ''}`,
     // The background (and its story) only shows when “Who they are” is ticked.
     background: includePersonality ? hero.background.name : '',
     race: hero.raceName,
+    alignment: hero.alignment ?? '',
     proficiency: signed(hero.proficiency),
     armorClass: String(hero.armorClass),
-    initiative: signed(hero.mods.dex),
+    initiative: signed(initiativeOf(hero)),
     speed: `${hero.speed} ft`,
     hitPointMax: String(hero.hitPoints),
     hitDice: `${hero.level}d${hero.hitDie}`,
@@ -51,7 +62,7 @@ export function sheetValues(hero, { includePersonality = false } = {}) {
       key, label, ability: ABBR[data.rules.skills[key]], value: signed(skillBonus(key)),
       proficient: hero.skills.includes(key), expert: hero.expertise.includes(key),
     })),
-    passivePerception: String(10 + skillBonus('perception')),
+    passivePerception: String(passiveOf(hero)),
     weapons: hero.attacks.slice(0, 3).map((a) => ({ name: a.name, bonus: signed(a.toHit), damage: `${a.damage} ${a.damageType}` })),
     attackNotes: [
       ...hero.attacks.slice(3).map((a) => `${a.name}: ${signed(a.toHit)} to hit, ${a.damage} ${a.damageType}.`),
@@ -60,7 +71,7 @@ export function sheetValues(hero, { includePersonality = false } = {}) {
       s?.cantrips?.length && `Cantrips: ${s.cantrips.map(spellName).join(', ')}.`,
     ].filter(Boolean).join('\n'),
     proficienciesText: [
-      proficiencies.length && `Proficiencies: ${proficiencies.join(', ')}.`,
+      proficienciesLine,
       hero.expertise.length && `Expertise: ${hero.expertise.map((k) => k.replace(/-/g, ' ')).join(', ')}.`,
       `Languages: ${hero.languages.join(', ')}.`,
     ].filter(Boolean).join('\n\n'),
@@ -88,3 +99,8 @@ export function sheetValues(hero, { includePersonality = false } = {}) {
     } : null,
   };
 }
+
+export const defaultProficiencies = (hero) => {
+  const list = data.rules.classes[hero.classId]?.proficiencies ?? [];
+  return list.length ? `Proficiencies: ${list.join(', ')}.` : '';
+};

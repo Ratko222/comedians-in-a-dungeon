@@ -109,6 +109,7 @@ export async function buildOfficialSheet(hero, templateBytes, { includePersonali
   set('ClassLevel', v.classLevel);
   set('Background', v.background);
   set('Race ', v.race);
+  set('Alignment', v.alignment);
   set('ProfBonus', v.proficiency);
   set('AC', v.armorClass);
   set('Initiative', v.initiative);

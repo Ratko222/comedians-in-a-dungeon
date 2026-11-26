@@ -87,7 +87,7 @@ export async function buildClassicSheet(hero, { includePersonality = false } = {
 
   /* Page 1 */
   header([['Class & level', v.classLevel], ['Background', v.background], ['Player name', ''],
-    ['Race', v.race], ['Alignment', ''], ['Experience points', '']], 'Comedians in a Dungeon · Character sheet');
+    ['Race', v.race], ['Alignment', v.alignment], ['Experience points', '']], 'Comedians in a Dungeon · Character sheet');
 
   // Ability scores
   v.abilities.forEach((a, i) => {

@@ -1,5 +1,6 @@
 import { CLASS_PORTRAITS } from './art.js';
 import { data } from './data.js';
+import { initiativeOf, passiveOf, showsWho, subclassLabel } from './sheet-values.js';
 import { loadTemplate } from './template-store.js';
 import { plainSpells } from './plain-spells.js';
 import { ABILITIES, ABILITY_NAMES, assetUrl, describeResource, downloadFile, loadScript, ordinal, signed } from './util.js';
@@ -150,28 +151,30 @@ function drawHeader(sheet, hero, portrait, includePersonality = false) {
   });
 
   const lineY = nameLines.length > 1 ? 36 : 30;
-  const subclass = hero.subclass ? ` · ${hero.subclass.name}` : '';
-  sheet.font('helvetica', 'bold', 11, COLOR.cream);
-  sheet.text(`Level ${hero.level} ${hero.raceName} ${hero.className}${subclass}`, textX, lineY);
+  const subclass = subclassLabel(hero) ? ` · ${subclassLabel(hero)}` : '';
+  // Hand-edited names can be long: shrink each line until it fits the band.
+  const fitLine = (text, style, size, min, y) => {
+    sheet.font('helvetica', style, size, COLOR.cream);
+    while (size > min && doc.getTextWidth(plain(text)) > nameWidth) doc.setFontSize((size -= 0.5));
+    sheet.text(text, textX, y);
+  };
+  fitLine(`Level ${hero.level} ${hero.raceName} ${hero.className}${subclass}`, 'bold', 11, 7, lineY);
 
-  const details = [`${hero.buildName} build`, includePersonality && `${hero.background.name} background`, hero.fightingStyle && `${hero.fightingStyle} style`]
+  const details = [`${hero.buildName} build`, includePersonality && `${hero.background.name} background`, hero.fightingStyle && `${hero.fightingStyle} style`, hero.alignment]
     .filter(Boolean)
     .join(' · ');
-  sheet.font('helvetica', 'normal', 8, COLOR.cream);
-  sheet.text(details, textX, lineY + 5.5);
+  fitLine(details, 'normal', 8, 6, lineY + 5.5);
 }
 
 function drawVitals(sheet, hero) {
   const skillAbilities = data.rules.skills;
-  const perception = hero.mods[skillAbilities.perception] + (hero.skills.includes('perception') ? hero.proficiency : 0) +
-    (hero.expertise.includes('perception') ? hero.proficiency : 0);
   const vitals = [
     ['Armor Class', hero.armorClass],
     ['Hit Points', hero.hitPoints],
-    ['Initiative', signed(hero.mods.dex)],
+    ['Initiative', signed(initiativeOf(hero))],
     ['Speed', `${hero.speed} ft.`],
     ['Proficiency', `+${hero.proficiency}`],
-    ['Passive Perception', 10 + perception],
+    ['Passive Perception', passiveOf(hero)],
   ];
   const gap = 3;
   const width = (CONTENT_WIDTH - gap * 5) / 6;
@@ -310,6 +313,7 @@ function drawSpells(sheet, hero) {
 
   const describe = (id) => {
     const spell = spells[id];
+    if (!spell) return id; // typed in by hand
     const marks = [spell.concentration && 'C', spell.ritual && 'R'].filter(Boolean).join(',');
     return `${s.alwaysPrepared.includes(id) ? '*' : ''}${spell.name}${marks ? ` (${marks})` : ''}`;
   };
@@ -451,7 +455,7 @@ function drawCheatStrip(sheet, hero) {
   const best = [...hero.attacks].sort((a, b) => b.toHit - a.toHit)[0];
   const save = (a) => hero.mods[a] + (hero.saves.includes(a) ? hero.proficiency : 0);
   const cells = [
-    ['Who goes first', 'Initiative', hero.mods.dex],
+    ['Who goes first', 'Initiative', initiativeOf(hero)],
     best && [`Hit with your ${best.name.replace(/ \(.*\)$/, '')}`, `then ${best.damage} damage`, best.toHit],
     ['Dodge something', 'Dexterity save', save('dex')],
     ['Shrug off magic', 'Wisdom save', save('wis')],
@@ -504,7 +508,7 @@ function drawThingsYouCanDo(sheet, hero) {
       sheet.ensureSpace(6);
       sheet.text('MAGIC YOU CAN DO ANY TIME', sheet.x, sheet.y + 4);
       sheet.y += 6;
-      for (const id of s.cantrips) line(data.rules.spells[id].name, plainSpell(id));
+      for (const id of s.cantrips) line(data.rules.spells[id]?.name ?? id, plainSpell(id));
     }
     const leveled = Object.values(s.byLevel).flat();
     if (leveled.length) {
@@ -513,7 +517,7 @@ function drawThingsYouCanDo(sheet, hero) {
       sheet.ensureSpace(6);
       sheet.text(`BIG MAGIC: ${slots} CAST${slots === 1 ? '' : 'S'} A DAY BETWEEN THEM`, sheet.x, sheet.y + 4);
       sheet.y += 6;
-      for (const id of leveled) line(data.rules.spells[id].name, plainSpell(id));
+      for (const id of leveled) line(data.rules.spells[id]?.name ?? id, plainSpell(id));
     }
   }
 
@@ -584,7 +588,8 @@ const fileName = (hero, style) => `${hero.name ? `${hero.name} - ` : ''}Level ${
 export const saveFile = downloadFile;
 
 // Returns a short status line for the UI.
-export async function exportHeroPdf(hero, options) {
+export async function exportHeroPdf(hero, rawOptions) {
+  const options = { ...rawOptions, includePersonality: showsWho(hero, rawOptions?.includePersonality) };
   try {
     if (options?.style === 'official') {
       const template = await loadTemplate();
