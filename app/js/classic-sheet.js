@@ -144,10 +144,16 @@ export async function buildClassicSheet(hero, { includePersonality = false } = {
   label('Other proficiencies & languages', 45, 285);
 
   // Armour class, initiative, speed
-  [['Armor class', v.armorClass], ['Initiative', v.initiative], ['Speed', v.speed]].forEach(([title, text], i) => {
+  // All three share one size: the biggest at which every value fits its box.
+  const combat = [['Armor class', v.armorClass], ['Initiative', v.initiative], ['Speed', v.speed]];
+  doc.setFont('helvetica', 'normal');
+  let combatSize = 16;
+  const widest = () => Math.max(...combat.map(([, text]) => doc.setFontSize(combatSize).getTextWidth(plain(text))));
+  while (combatSize > 8 && widest() > 15) combatSize -= 0.5;
+  combat.forEach(([title, text], i) => {
     const x = 84 + i * 20;
     box(x, 38, 18, 20, { r: i === 0 ? 5 : 2 });
-    value(text, x + 9, 50, { size: text.length > 4 ? 11 : 16, align: 'center', width: 16 });
+    value(text, x + 9, 50, { size: combatSize, min: combatSize, align: 'center', width: 16 });
     label(title, x + 9, 55.5, { size: 4.6 });
   });
 

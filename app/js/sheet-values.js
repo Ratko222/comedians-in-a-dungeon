@@ -34,7 +34,8 @@ export function sheetValues(hero, { includePersonality = false } = {}) {
   return {
     name: hero.name,
     classLevel: `${hero.className} ${hero.level}${hero.subclassName && hero.level >= hero.subclassLevel ? ` (${hero.subclassName})` : ''}`,
-    background: hero.background.name,
+    // The background (and its story) only shows when “Who they are” is ticked.
+    background: includePersonality ? hero.background.name : '',
     race: hero.raceName,
     proficiency: signed(hero.proficiency),
     armorClass: String(hero.armorClass),
@@ -69,7 +70,7 @@ export function sheetValues(hero, { includePersonality = false } = {}) {
     // “Who they are” stays blank for the player to fill in, unless the DM asked for it.
     personality: includePersonality ? {
       traits: [hero.quirk && `${hero.quirk}.`, hero.catchphrase].filter(Boolean).join('\n'),
-      ideals: hero.motivation ? `${hero.name.split(' ')[0]} ${hero.motivation}.` : '',
+      ideals: hero.motivation ? `${hero.name?.trim().split(' ')[0] || 'This hero'} ${hero.motivation}.` : '',
       bonds: hero.prompt ?? '',
       flaws: hero.flaw ? `${hero.flaw}.` : '',
       backstory: `${hero.background.name}. ${hero.background.story}`,

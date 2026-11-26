@@ -117,7 +117,7 @@ export class SheetWriter {
   }
 }
 
-function drawHeader(sheet, hero, portrait) {
+function drawHeader(sheet, hero, portrait, includePersonality = false) {
   const { doc } = sheet;
   sheet.color(COLOR.band, 'fill');
   doc.rect(0, 0, PAGE.width, 44, 'F');
@@ -137,7 +137,8 @@ function drawHeader(sheet, hero, portrait) {
 
   // Name in logo red with a maroon drop shadow.
   const nameWidth = PAGE.width - PAGE.margin - textX;
-  const nameLines = sheet.wrap(hero.name, nameWidth).slice(0, 2);
+  // Unnamed heroes get a line to write the name on.
+  const nameLines = hero.name ? sheet.wrap(hero.name, nameWidth).slice(0, 2) : ['Name: ______________'];
   doc.setFont('times', 'bold');
   doc.setFontSize(nameLines.length > 1 ? 20 : 26);
   nameLines.forEach((line, i) => {
@@ -153,7 +154,7 @@ function drawHeader(sheet, hero, portrait) {
   sheet.font('helvetica', 'bold', 11, COLOR.cream);
   sheet.text(`Level ${hero.level} ${hero.raceName} ${hero.className}${subclass}`, textX, lineY);
 
-  const details = [`${hero.buildName} build`, `${hero.background.name} background`, hero.fightingStyle && `${hero.fightingStyle} style`]
+  const details = [`${hero.buildName} build`, includePersonality && `${hero.background.name} background`, hero.fightingStyle && `${hero.fightingStyle} style`]
     .filter(Boolean)
     .join(' · ');
   sheet.font('helvetica', 'normal', 8, COLOR.cream);
@@ -368,7 +369,7 @@ function drawPersonality(sheet, hero) {
   sheet.heading('Who they are');
   const text = { family: 'times', size: 10 };
   sheet.paragraph(`${hero.background.name}. ${hero.background.story}`, text);
-  if (hero.motivation) sheet.paragraph(`Adventures because ${hero.name.split(' ')[0]} ${hero.motivation}.`, text);
+  if (hero.motivation) sheet.paragraph(`Adventures because ${hero.name?.trim().split(' ')[0] || 'this hero'} ${hero.motivation}.`, text);
   const traits = [hero.quirk && `Quirk: ${hero.quirk}.`, hero.flaw && `Flaw: ${hero.flaw}.`].filter(Boolean).join(' ');
   if (traits) sheet.paragraph(traits, text);
   if (hero.catchphrase) sheet.paragraph(hero.catchphrase, { family: 'times', style: 'italic', size: 13, rgb: COLOR.ember });
@@ -536,8 +537,8 @@ async function buildPlayerPdf(hero, { includePersonality }) {
   const JsPdf = await loadJsPdf();
   const portrait = await imageAsPng(`assets/characters/${CLASS_PORTRAITS[hero.classId]}.webp`).catch(() => null);
   const sheet = new SheetWriter(JsPdf);
-  sheet.doc.setProperties({ title: `${hero.name} — player sheet`, creator: 'Comedians in a Dungeon' });
-  drawHeader(sheet, hero, portrait);
+  sheet.doc.setProperties({ title: `${hero.name || `Level ${hero.level} ${hero.className}`} — player sheet`, creator: 'Comedians in a Dungeon' });
+  drawHeader(sheet, hero, portrait, includePersonality);
   drawHowToPlay(sheet, hero);
   drawPlainVitals(sheet, hero);
   Object.assign(sheet, { x: PAGE.margin, y: 100, width: CONTENT_WIDTH });
@@ -555,7 +556,7 @@ export async function buildHeroPdf(hero, { includePersonality = false, style = '
   const sheet = new SheetWriter(JsPdf);
   sheet.doc.setProperties({ title: `${hero.name} — ${hero.className} ${hero.level}`, creator: 'Comedians in a Dungeon' });
 
-  drawHeader(sheet, hero, portrait);
+  drawHeader(sheet, hero, portrait, includePersonality);
   drawVitals(sheet, hero);
   drawAbilities(sheet, hero);
 
@@ -578,7 +579,7 @@ export async function buildHeroPdf(hero, { includePersonality = false, style = '
   return sheet.doc.output('blob');
 }
 
-const fileName = (hero, style) => `${hero.name} - Level ${hero.level} ${hero.className}${style === 'player' ? ' (player sheet)' : ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+const fileName = (hero, style) => `${hero.name ? `${hero.name} - ` : ''}Level ${hero.level} ${hero.className}${style === 'player' ? ' (player sheet)' : ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
 
 export const saveFile = downloadFile;
 

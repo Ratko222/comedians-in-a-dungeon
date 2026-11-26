@@ -1645,3 +1645,19 @@ main { max-width: 1320px; margin: 0 auto; padding: 20px var(--gutter) 60px; }
   .controls > .settings-wide { grid-column: 1 / -1; }
   .settings-editor { grid-row: auto; }
 }
+
+/* The hero's name is a box the player can fill in (heroes start unnamed) */
+.hero-name__input {
+  width: 100%;
+  max-width: 520px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 2px dashed light-dark(#b3302b55, #ff7a6e55);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+}
+.hero-name__input::placeholder { color: light-dark(#b3302b66, #ff7a6e66); text-shadow: none; }
+.hero-name__input:focus { outline: none; border-bottom-style: solid; }

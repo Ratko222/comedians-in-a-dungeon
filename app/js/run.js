@@ -30,7 +30,7 @@ const rollD20 = (bonus) => roll(`1d20${signed(bonus)}`);
 function heroFighters() {
   if (party.length) {
     return party.map((hero) => ({
-      side: 'hero', name: hero.name, ac: hero.armorClass, hp: hero.hitPoints, maxHp: hero.hitPoints, dexMod: hero.mods.dex,
+      side: 'hero', name: hero.name || hero.className, ac: hero.armorClass, hp: hero.hitPoints, maxHp: hero.hitPoints, dexMod: hero.mods.dex,
     }));
   }
   return (run.players ?? DEFAULT_PLAYERS).map((p) => ({ side: 'hero', name: p.name, ac: p.ac, hp: p.hp, maxHp: p.hp, dexMod: p.dexMod ?? 0 }));

@@ -19,6 +19,13 @@ export function addToParty(hero) {
   save();
 }
 
+export function renamePartyMember(id, name) {
+  const member = party.find((m) => m.id === id);
+  if (!member) return;
+  member.name = name;
+  save();
+}
+
 export function removeFromParty(id) {
   party = party.filter((member) => member.id !== id);
   save();

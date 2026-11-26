@@ -4,7 +4,7 @@ import { loadTemplate } from './template-store.js';
 import { builds, comicSpells, kits, raceFits, spellPicks } from './content.js';
 import { data, entryLink } from './data.js';
 import { rollButton } from './dice.js';
-import { addToParty, isInParty, onPartyChange, party, removeFromParty } from './party.js';
+import { addToParty, isInParty, onPartyChange, party, removeFromParty, renamePartyMember } from './party.js';
 import {
   $, ABILITIES, ABILITY_NAMES, abilityModifier, describeResource, escapeHtml, ordinal, pick, randomInt, shuffle, signed, storage,
 } from './util.js';
@@ -280,7 +280,7 @@ export function generateHero({ classChoice = 'random', levelChoice = '3', mode =
 
   return {
     id: `${Date.now().toString(36)}${randomInt(1e4)}`,
-    name: `${drawText('hero.firstNames', 'Kyle')} ${drawText('hero.lastNames', '')}`.trim(),
+    name: '', // the player names their hero; the app leaves it blank
     classId,
     className: cls.name,
     level,
@@ -370,7 +370,7 @@ function renderSheet(hero, { includePersonality = false } = {}) {
   const subtitle = [
     `${escapeHtml(hero.buildName)} build`,
     hero.mode === 'chaos' && '<strong>chaos roll</strong>',
-    `${escapeHtml(hero.background.name)} background`,
+    includePersonality && `${escapeHtml(hero.background.name)} background`,
     hero.fightingStyle && `${escapeHtml(hero.fightingStyle)} style`,
   ].filter(Boolean).join(' · ');
 
@@ -414,7 +414,7 @@ function renderSheet(hero, { includePersonality = false } = {}) {
     <header class="sheet-header panel">
       <div class="hero-portrait">${decorativeImage(CLASS_PORTRAITS[hero.classId])}</div>
       <div>
-        <h2 class="hero-name">${escapeHtml(hero.name)}</h2>
+        <h2 class="hero-name"><input class="hero-name__input" data-hero-name value="${escapeHtml(hero.name)}" placeholder="Name your hero" aria-label="Hero name (optional)" autocomplete="off" spellcheck="false"></h2>
         <p class="hero-line">Level ${hero.level} ${entryLink('races', hero.raceId, hero.raceName)} ${entryLink('classes', hero.classId, hero.className)}${
           hero.subclass ? ` · ${entryLink('subclasses', hero.subclass.id, hero.subclass.name)}` : ''}</p>
         <p class="hero-build">${subtitle}</p>
@@ -422,7 +422,7 @@ function renderSheet(hero, { includePersonality = false } = {}) {
       <div class="vitals">
         <div class="vital"><strong>${hero.armorClass}</strong><span>Armor Class</span></div>
         <div class="vital"><strong>${hero.hitPoints}</strong><span>Hit Points</span></div>
-        <div class="vital">${d20(hero.mods.dex, `${hero.name} initiative`)}<span>Initiative</span></div>
+        <div class="vital">${d20(hero.mods.dex, `${hero.name || 'Hero'} initiative`)}<span>Initiative</span></div>
         <div class="vital"><strong>${hero.speed}</strong><span>Speed (ft.)</span></div>
         <div class="vital"><strong>+${hero.proficiency}</strong><span>Proficiency</span></div>
         <div class="vital"><strong>${passivePerception}</strong><span>Passive Perception</span></div>
@@ -456,6 +456,9 @@ function renderSheet(hero, { includePersonality = false } = {}) {
   </div>`;
 }
 
+// Heroes start unnamed, so sentences fall back to “This hero”.
+export const firstName = (hero) => hero.name?.trim().split(' ')[0] || 'This hero';
+
 // Each line is tappable for Cut / Love, like everywhere else the house book shows up.
 const bookLine = (key, text) => (text ? lineHtml({ key, text }) : '');
 
@@ -465,7 +468,7 @@ function personalityPanel(hero) {
   return `<section class="panel persona">
     <h3>Who they are</h3>
     <p><strong>${escapeHtml(hero.background.name)}.</strong>${story}</p>
-    ${hero.motivation ? `<p><strong>Adventures because</strong> ${escapeHtml(hero.name.split(' ')[0])} ${bookLine('hero.motivations', hero.motivation)}.</p>` : ''}
+    ${hero.motivation ? `<p><strong>Adventures because</strong> ${escapeHtml(hero.name ? firstName(hero) : 'this hero')} ${bookLine('hero.motivations', hero.motivation)}.</p>` : ''}
     <p>${hero.quirk ? `<strong>Quirk:</strong> ${bookLine('hero.quirks', hero.quirk)}. ` : ''}${hero.flaw ? `<strong>Flaw:</strong> ${bookLine('hero.flaws', hero.flaw)}.` : ''}</p>
     ${hero.catchphrase ? `<p class="catchphrase">${bookLine('hero.catchphrases', hero.catchphrase)}</p>` : ''}
     ${hero.prompt ? `<p class="hero-prompt">${bookLine('hero.prompts', hero.prompt)}</p>` : ''}
@@ -488,14 +491,14 @@ function heroAsText(hero, includePersonality) {
     ? [...hero.spellcasting.cantrips, ...Object.values(hero.spellcasting.byLevel).flat()].map((id) => data.rules.spells[id].name)
     : [];
   return [
-    `${hero.name} — Level ${hero.level} ${hero.raceName} ${hero.className}${hero.subclass ? ` (${hero.subclass.name})` : ''}`,
+    `${hero.name ? `${hero.name} — ` : ''}Level ${hero.level} ${hero.raceName} ${hero.className}${hero.subclass ? ` (${hero.subclass.name})` : ''}`,
     `AC ${hero.armorClass} · HP ${hero.hitPoints} · Speed ${hero.speed} · Prof +${hero.proficiency}`,
     ABILITIES.map((a) => `${a.toUpperCase()} ${hero.scores[a]} (${signed(hero.mods[a])})`).join(' · '),
     `Skills: ${hero.skills.join(', ')}`,
     `Attacks: ${hero.attacks.map((a) => `${a.name} ${signed(a.toHit)} ${a.damage}`).join('; ')}`,
     spellNames.length && `Spells: ${spellNames.join(', ')}`,
     `Features: ${hero.features.map((f) => f.name).join(', ')}`,
-    includePersonality && [`${hero.background.name}.`, hero.motivation && `${hero.name.split(' ')[0]} ${hero.motivation}.`, hero.quirk && `Quirk: ${hero.quirk}.`, hero.flaw && `Flaw: ${hero.flaw}.`, hero.catchphrase, hero.prompt].filter(Boolean).join(' '),
+    includePersonality && [`${hero.background.name}.`, hero.motivation && `${firstName(hero)} ${hero.motivation}.`, hero.quirk && `Quirk: ${hero.quirk}.`, hero.flaw && `Flaw: ${hero.flaw}.`, hero.catchphrase, hero.prompt].filter(Boolean).join(' '),
   ].filter(Boolean).join('\n');
 }
 
@@ -513,8 +516,8 @@ function showHero(hero) {
 function renderParty() {
   $('#party-list').innerHTML = party.length
     ? party.map((member) => `<li>
-        <button class="party-member" data-hero="${member.id}">${decorativeImage(CLASS_PORTRAITS[member.classId], 'party-member__avatar')}<strong>${escapeHtml(member.name)}</strong><span>Lvl ${member.level} ${escapeHtml(member.raceName)} ${escapeHtml(member.className)}</span></button>
-        <button class="close-button" data-remove="${member.id}" aria-label="Remove ${escapeHtml(member.name)}">×</button>
+        <button class="party-member" data-hero="${member.id}">${decorativeImage(CLASS_PORTRAITS[member.classId], 'party-member__avatar')}<strong>${escapeHtml(member.name || `${member.className}`)}</strong><span>Lvl ${member.level} ${escapeHtml(member.raceName)} ${escapeHtml(member.className)}</span></button>
+        <button class="close-button" data-remove="${member.id}" aria-label="Remove ${escapeHtml(member.name || member.className)}">×</button>
       </li>`).join('')
     : '<li class="empty-state">No one yet. Roll a hero and add them.</li>';
 }
@@ -529,6 +532,13 @@ function rollHero() {
 }
 
 export function initHero() {
+  // The optional name box on the sheet. The party list catches up when typing stops.
+  $('#hero-sheet').addEventListener('input', (event) => {
+    if (event.target.matches('[data-hero-name]') && currentHero) currentHero.name = event.target.value.trim();
+  });
+  $('#hero-sheet').addEventListener('change', (event) => {
+    if (event.target.matches('[data-hero-name]') && currentHero && isInParty(currentHero)) renamePartyMember(currentHero.id, currentHero.name);
+  });
   const { classes } = data.rules;
   $('#hero-class').innerHTML = '<option value="random">Any class</option>' +
     Object.entries(classes).map(([id, cls]) => `<option value="${id}">${escapeHtml(cls.name)}</option>`).join('');

@@ -80,8 +80,9 @@ export async function buildOfficialSheet(hero, templateBytes, { includePersonali
     return [...bare].every((c) => supported.has(c.codePointAt(0))) ? bare : ch === '−' ? '-' : '';
   }).join('');
 
-  // The sheet leaves most text sizes on “auto”, which makes long boxes huge. Fix them at a readable size.
-  const SIZES = { multiline: 8, 'Wpn Name': 9, 'Wpn Name 2': 9, 'Wpn Name 3': 9, 'Wpn1 Damage': 7, 'Wpn2 Damage ': 7, 'Wpn3 Damage ': 7 };
+  // The sheet leaves most text sizes on “auto”, which makes long boxes huge and gives armour class,
+  // initiative and speed three different sizes. Fix them at readable, matching sizes.
+  const SIZES = { multiline: 8, AC: 14, Initiative: 14, Speed: 14, 'Wpn Name': 9, 'Wpn Name 2': 9, 'Wpn Name 3': 9, 'Wpn1 Damage': 7, 'Wpn2 Damage ': 7, 'Wpn3 Damage ': 7 };
   const set = (name, value) => {
     const field = form.getFieldMaybe(name);
     if (!field || value === undefined || value === null || value === '') return;
