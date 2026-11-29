@@ -18,10 +18,15 @@ The SRD data was converted from https://github.com/5e-bits/5e-database, MIT Lice
 | --- | --- | --- |
 | `jspdf.umd.min.js` | jsPDF 2.5.1, https://github.com/parallax/jsPDF | MIT |
 | `pdf-lib.min.js` | pdf-lib 1.17.1, https://github.com/Hopding/pdf-lib | MIT |
+| `fontkit.umd.min.js` | @pdf-lib/fontkit 1.1.1, https://github.com/Hopding/fontkit | MIT |
 | `qrcode.js` | qrcode-generator 1.4.4, https://github.com/kazuhikoarase/qrcode-generator | MIT |
 | `peerjs.min.js` | PeerJS 1.5.4, https://github.com/peers/peerjs | MIT |
 
-## Fonts
+## Fonts in the PDFs
+
+`app/assets/fonts/` holds subsets of **Liberation Sans** and **Liberation Serif** (Red Hat), under the SIL Open Font License 1.1; see `app/assets/fonts/LICENSE-Liberation.txt`. They let character sheets print Lithuanian letters.
+
+## Fonts on screen
 
 Loaded from Google Fonts: Grenze Gotisch, Inter, Patrick Hand, Spectral (SIL Open Font License 1.1).
 

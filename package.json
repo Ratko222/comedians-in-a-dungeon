@@ -6,9 +6,12 @@
   "scripts": {
     "start": "python3 -m http.server 8000 --directory app",
     "build": "python3 tools/build_web.py app dist",
-    "offline": "python3 tools/build_offline.py app dist-offline/comedians-in-a-dungeon.html"
+    "offline": "python3 tools/build_offline.py app dist-offline/comedians-in-a-dungeon.html",
+    "test": "playwright test"
   },
   "devDependencies": {
-    "esbuild": "0.24.2"
+    "esbuild": "0.24.2",
+    "@playwright/test": "1.63.0",
+    "peer": "1.0.2"
   }
 }

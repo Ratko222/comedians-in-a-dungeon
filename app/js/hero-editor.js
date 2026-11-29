@@ -119,9 +119,10 @@ export function applyEdit(hero, key, value, checked) {
       break;
     }
     case 'addSpellcasting':
+      delete o.noSpells;
       hero.spellcasting = { ability: 'int', saveDC: 0, attackBonus: 0, cantrips: [], byLevel: {}, slots: [], alwaysPrepared: [], count: 0, knowsSpells: true };
       break;
-    case 'removeSpellcasting': hero.spellcasting = null; break;
+    case 'removeSpellcasting': hero.spellcasting = null; o.noSpells = true; break;
     default: return;
   }
   refreshDerived(hero);

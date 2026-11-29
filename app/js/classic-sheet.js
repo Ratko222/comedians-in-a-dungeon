@@ -2,7 +2,7 @@
 // on any device with nothing to load. (The official Wizards PDF can still be filled in instead;
 // see official-sheet.js.) A4, in millimetres. Three pages: the sheet, appearance and backstory,
 // and spells for heroes who cast.
-import { COLOR, loadJsPdf, plain, SheetWriter } from './export-pdf.js';
+import { COLOR, newSheet, plain } from './export-pdf.js';
 import { sheetValues } from './sheet-values.js';
 
 const INK = [35, 30, 35];
@@ -11,7 +11,7 @@ const LABEL = [110, 100, 100];
 const FILL = [244, 240, 236];
 
 export async function buildClassicSheet(hero, { includePersonality = false } = {}) {
-  const sheet = new SheetWriter(await loadJsPdf());
+  const sheet = await newSheet();
   const doc = sheet.doc;
   const v = sheetValues(hero, { includePersonality });
 

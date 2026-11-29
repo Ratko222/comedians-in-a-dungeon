@@ -1,5 +1,6 @@
 // Fills the official 5E character sheet (the fillable PDF the DM loads in Settings) with a hero.
 // The PDF stays the DM's own copy; this only writes into its form fields, which stay editable.
+import { loadFont } from './pdf-fonts.js';
 import { sheetValues } from './sheet-values.js';
 import { loadScript } from './util.js';
 
@@ -70,10 +71,24 @@ export async function buildOfficialSheet(hero, templateBytes, { includePersonali
   const { PDFDocument, PDFCheckBox, StandardFonts } = await loadPdfLib();
   const pdf = await PDFDocument.load(templateBytes, { ignoreEncryption: true });
   const form = pdf.getForm();
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const v = sheetValues(hero, { includePersonality });
+
+  // The standard PDF font has no ą, č or ė. If the hero needs letters like that, bring in a
+  // font that has them (and the helper pdf-lib needs to embed it). Otherwise nothing extra loads.
+  let font = await pdf.embedFont(StandardFonts.Helvetica);
+  const standard = new Set(font.getCharacterSet());
+  const needsMore = [...JSON.stringify(v)].some((ch) => /\p{L}/u.test(ch) && !standard.has(ch.codePointAt(0)));
+  if (needsMore) {
+    try {
+      pdf.registerFontkit(await loadScript('js/vendor/fontkit.umd.min.js', () => window.fontkit));
+      font = await pdf.embedFont(await loadFont('LiberationSans-Regular'), { subset: true });
+    } catch {
+      /* offline: fall back to dropping accents */
+    }
+  }
   const supported = new Set(font.getCharacterSet());
 
-  // The standard PDF font has no ą, č or ė: keep the letter, drop the accent.
+  // Anything the font still can't draw: keep the letter, drop the accent.
   const fit = (text) => [...String(text ?? '')].map((ch) => {
     if (supported.has(ch.codePointAt(0)) || ch === '\n') return ch;
     const bare = ch.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -101,8 +116,6 @@ export async function buildOfficialSheet(hero, templateBytes, { includePersonali
     const field = form.getFieldMaybe(name);
     if (field && on) field.check();
   };
-
-  const v = sheetValues(hero, { includePersonality });
 
   /* Page 1 */
   set('CharacterName', v.name);

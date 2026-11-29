@@ -23,8 +23,8 @@ data = {f"data/{name}": json.loads((SITE / "data" / name).read_text()) for name 
 assets = {}
 USED = {"banner.webp", "banner-blur.webp", "favicon.svg"}
 for path in sorted((SITE / "assets").rglob("*")):
-    if path.suffix in {".webp", ".jpg", ".png", ".svg"} and (path.name in USED or path.parent.name == "characters"):
-        mime = {"webp": "image/webp", "jpg": "image/jpeg", "png": "image/png", "svg": "image/svg+xml"}[path.suffix[1:]]
+    if path.suffix in {".webp", ".jpg", ".png", ".svg", ".ttf"} and (path.name in USED or path.parent.name in {"characters", "fonts"}):
+        mime = {"webp": "image/webp", "jpg": "image/jpeg", "png": "image/png", "svg": "image/svg+xml", "ttf": "font/ttf"}[path.suffix[1:]]
         assets[str(path.relative_to(SITE))] = f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 html = (SITE / "index.html").read_text()

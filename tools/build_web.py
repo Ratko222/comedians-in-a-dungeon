@@ -44,6 +44,7 @@ shutil.copytree(SITE / "js/vendor", OUT / "js/vendor")
 for name in ["banner.webp", "banner-sm.webp", "banner-blur.webp", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png"]:
     shutil.copy(SITE / "assets" / name, OUT / "assets" / name)
 shutil.copytree(SITE / "assets/characters", OUT / "assets/characters")
+shutil.copytree(SITE / "assets/fonts", OUT / "assets/fonts")
 
 shutil.copy(SITE / "manifest.webmanifest", OUT / "manifest.webmanifest")
 

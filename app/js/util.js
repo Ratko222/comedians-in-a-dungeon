@@ -3,6 +3,14 @@ export const $ = (selector, root = document) => root.querySelector(selector);
 // The offline single-file build embeds images and data in window.__OFFLINE__.
 export const assetUrl = (path) => window.__OFFLINE__?.assets?.[path] ?? path;
 
+// Binary to base64, in chunks (big files overflow a single String.fromCharCode call).
+export function bufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
 // Hand the viewer a file (PDFs, exports).
 export function downloadFile(name, blob) {
   const url = URL.createObjectURL(blob);

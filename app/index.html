@@ -252,6 +252,16 @@
         </div>
 
         <div class="panel">
+          <h3>Back up this device</h3>
+          <p class="hint">Everything the app keeps on this device in one file: your line edits, Cut and Love, the crowd’s answers, the party, the current hero, the run sheet, settings and the loaded character sheet. Browsers can clear website data (Safari after about a week unused, unless the app is on the home screen), so back up after each show.</p>
+          <div class="button-row">
+            <button class="button" id="backup-make">Back up everything</button>
+            <label class="button button--secondary file-button">Restore a backup<input type="file" id="backup-file" accept=".json,application/json"></label>
+          </div>
+          <p class="hint" id="backup-status"></p>
+        </div>
+
+        <div class="panel">
           <h3>Character sheet</h3>
           <p class="hint">Load the official fillable 5E character sheet (<code>5E_CharacterSheet_Fillable.pdf</code>) and Export PDF on the Hero tab fills it in: stats, skills, attacks, features and spells. The PDF stays on this device; it isn’t part of the app.</p>
           <p id="template-status">No sheet loaded: Export uses the app’s own sheets.</p>

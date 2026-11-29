@@ -1,5 +1,6 @@
 import { CLASS_PORTRAITS } from './art.js';
 import { data } from './data.js';
+import { unicodeFontsActive, useUnicodeFonts } from './pdf-fonts.js';
 import { initiativeOf, passiveOf, showsWho, subclassLabel } from './sheet-values.js';
 import { loadTemplate } from './template-store.js';
 import { plainSpells } from './plain-spells.js';
@@ -41,12 +42,21 @@ export async function imageAsPng(src, height = 300) {
 }
 
 // The built-in PDF fonts only cover Windows-1252, so swap the few characters outside it.
-export const plain = (text) =>
-  String(text)
-    .replace(/−/g, '-')
-    .replace(/★/g, '*')
-    .replace(/[◆●]/g, '•')
-    .replace(/[^\x00-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, '');
+// Text the PDF fonts can draw. With the Unicode fonts loaded, Lithuanian letters stay;
+// without them, accents are dropped so the standard fonts don't print garbage.
+const UNICODE_SAFE = /[^\x00-\xff\u0100-\u017f\u0218-\u021b\u02c6\u02c7\u02d8-\u02dd\u2010-\u2027\u2030\u2032\u2033\u2039\u203a\u20ac\u2122\u2190-\u2193\u2212]/g;
+export const plain = (text) => {
+  const s = String(text).replace(/−/g, '-').replace(/★/g, '*').replace(/[◆●]/g, '•');
+  if (unicodeFontsActive()) return s.replace(UNICODE_SAFE, '');
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\x00-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, '');
+};
+
+// A new A4 PDF with the Unicode fonts in place.
+export async function newSheet() {
+  const sheet = new SheetWriter(await loadJsPdf());
+  await useUnicodeFonts(sheet.doc);
+  return sheet;
+}
 
 export class SheetWriter {
   constructor(JsPdf) {
@@ -538,9 +548,8 @@ function drawThingsYouCanDo(sheet, hero) {
 }
 
 async function buildPlayerPdf(hero, { includePersonality }) {
-  const JsPdf = await loadJsPdf();
   const portrait = await imageAsPng(`assets/characters/${CLASS_PORTRAITS[hero.classId]}.webp`).catch(() => null);
-  const sheet = new SheetWriter(JsPdf);
+  const sheet = await newSheet();
   sheet.doc.setProperties({ title: `${hero.name || `Level ${hero.level} ${hero.className}`} — player sheet`, creator: 'Comedians in a Dungeon' });
   drawHeader(sheet, hero, portrait, includePersonality);
   drawHowToPlay(sheet, hero);
@@ -555,9 +564,8 @@ async function buildPlayerPdf(hero, { includePersonality }) {
 
 export async function buildHeroPdf(hero, { includePersonality = false, style = 'player' } = {}) {
   if (style === 'player') return buildPlayerPdf(hero, { includePersonality });
-  const JsPdf = await loadJsPdf();
   const portrait = await imageAsPng(`assets/characters/${CLASS_PORTRAITS[hero.classId]}.webp`).catch(() => null);
-  const sheet = new SheetWriter(JsPdf);
+  const sheet = await newSheet();
   sheet.doc.setProperties({ title: `${hero.name} — ${hero.className} ${hero.level}`, creator: 'Comedians in a Dungeon' });
 
   drawHeader(sheet, hero, portrait, includePersonality);

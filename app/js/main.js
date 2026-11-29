@@ -14,6 +14,7 @@ import { initSearch, showEntry, showSearchHome } from './search.js';
 import { initSettings, renderSettings } from './settings.js';
 import { initSound } from './sound.js';
 import { initTour } from './tour.js';
+import { keepScreenOn } from './wake.js';
 import { watchForUpdates } from './updates.js';
 import { initStory } from './story.js';
 import { $, $$ } from './util.js';
@@ -24,6 +25,7 @@ function showTab(name) {
   for (const tab of TABS) $(`#tab-${tab}`).hidden = tab !== name;
   for (const button of $$('#tab-bar [data-tab]')) button.setAttribute('aria-current', button.dataset.tab === name);
   document.body.classList.toggle('is-running', name === 'run');
+  keepScreenOn('run sheet', name === 'run'); // no dimming mid-fight
   if (name === 'crowd') showCrowdTab();
   if (name === 'run') renderRun();
   if (name === 'settings') renderSettings();

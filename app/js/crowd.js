@@ -2,6 +2,7 @@ import { lineHtml, onBookChange, rollOnTable, texts } from './book.js';
 import { monstersInFight, renameFighter } from './run.js';
 import { playRollSound } from './sound.js';
 import { hostRoom } from './live.js';
+import { keepScreenOn, onWakeChange, screenStaysOn } from './wake.js';
 import { $, escapeHtml, loadScript, randomInt, storage } from './util.js';
 
 // Live voting and crowd rolls. Phones join with the QR code and talk straight to this
@@ -200,7 +201,8 @@ function renderStatus() {
     status.textContent = roomStatus.error ?? 'Waiting for the internet. Phones can join as soon as this device is online.';
   } else {
     const count = viewers().length;
-    status.textContent = `${count} ${count === 1 ? 'phone' : 'phones'} connected. Keep this page open and the screen on.`;
+    const awake = screenStaysOn() ? 'The screen stays on while this page is open.' : 'Keep this page open and the screen on.';
+    status.textContent = `${count} ${count === 1 ? 'phone' : 'phones'} connected. ${awake}`;
   }
 }
 
@@ -213,6 +215,7 @@ function refresh() {
 async function startRoom() {
   if (room) return;
   try {
+    keepScreenOn('room', true); // phones only work while this page is awake
     room = await hostRoom({
       onChange: refresh,
       onStatus: (status) => {
@@ -287,6 +290,7 @@ function initHost() {
 /* Wiring */
 
 export function initCrowd() {
+  onWakeChange(renderStatus);
   initHost();
   renderStatus();
 }

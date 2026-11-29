@@ -4,7 +4,7 @@ import { loadTemplate } from './template-store.js';
 import { builds, comicSpells, kits, raceFits, spellPicks } from './content.js';
 import { data, entryLink } from './data.js';
 import { rollButton } from './dice.js';
-import { applyEdit, renderEditor, resetToGenerated } from './hero-editor.js';
+import { applyEdit, refreshDerived, rememberGenerated, renderEditor, resetToGenerated } from './hero-editor.js';
 import { addToParty, isInParty, onPartyChange, party, removeFromParty, updatePartyMember } from './party.js';
 import { defaultProficiencies, initiativeOf, passiveOf, showsWho, subclassLabel } from './sheet-values.js';
 import {
@@ -190,6 +190,14 @@ function chooseSpells({ classId, cls, levelRow, level, mods, proficiency, chaos,
   };
 }
 
+// Class resources worth showing as chips (rages, ki, sneak attack…)
+function classResources(classId, level, levelRow) {
+  const resources = Object.entries(levelRow.resources ?? {}).filter(([key, value]) => value && !/^mystic|magical_secrets|creating/.test(key));
+  if (classId === 'rogue') resources.unshift(['sneak_attack', `${Math.ceil(level / 2)}d6`]);
+  if (classId === 'monk') resources.unshift(['martial_arts', martialArtsDie(level)]);
+  return resources;
+}
+
 function collectFeatures(cls, level) {
   const features = [];
   const seen = new Set();
@@ -273,10 +281,7 @@ export function generateHero({ classChoice = 'random', levelChoice = '3', mode =
     });
   }
 
-  // Class resources worth showing as chips (rages, ki, sneak attack…)
-  const resources = Object.entries(levelRow.resources ?? {}).filter(([key, value]) => value && !/^mystic|magical_secrets|creating/.test(key));
-  if (classId === 'rogue') resources.unshift(['sneak_attack', `${Math.ceil(level / 2)}d6`]);
-  if (classId === 'monk') resources.unshift(['martial_arts', martialArtsDie(level)]);
+  const resources = classResources(classId, level, levelRow);
 
   const subclassLevel = cls.subclass.features.length ? Math.min(...cls.subclass.features.map((g) => g.level)) : null;
 
@@ -322,6 +327,73 @@ export function generateHero({ classChoice = 'random', levelChoice = '3', mode =
     flaw: drawText('hero.flaws'),
     prompt: drawText('hero.prompts'),
   };
+}
+
+/* Levelling up: one level at a time, keeping every edit. Returns what changed, in words. */
+
+export function levelUp(hero) {
+  const cls = data.rules.classes[hero.classId];
+  if (!cls || hero.level >= 20) return [hero.level >= 20 ? 'Already level 20: that’s the top.' : 'Unknown class: change the level in Edit anything.'];
+  rememberGenerated(hero);
+  const level = hero.level + 1;
+  const row = cls.levels[level - 1];
+  const notes = [];
+
+  // Hit points: the average roll, plus Constitution (and the usual extras).
+  let gain = Math.max(1, hero.hitDie / 2 + 1 + hero.mods.con);
+  if (hero.raceId === 'hill-dwarf') gain += 1;
+  if (hero.classId === 'sorcerer' && cls.subclass.id === 'draconic') gain += 1;
+  hero.hitPoints += gain;
+  hero.level = level;
+  notes.push(`+${gain} hit points (now ${hero.hitPoints}).`);
+
+  // New class and subclass features.
+  const have = new Set(hero.features.map((f) => f.name));
+  const added = collectFeatures(cls, level).filter((f) => f.level === level && !have.has(f.name));
+  hero.features.push(...added);
+  if (!hero.subclass && hero.subclassLevel && level >= hero.subclassLevel) {
+    hero.subclass = { id: cls.subclass.id, name: cls.subclass.name };
+    notes.push(`Joins the ${hero.subclassName}.`);
+  }
+  if (added.length) notes.push(`New: ${added.map((f) => f.name).join(', ')}.`);
+  if (row.features.some(isAsi)) notes.push('Ability Score Improvement: add 2 to one score, or 1 to two scores, in Edit anything.');
+  hero.resources = classResources(hero.classId, level, row);
+  refreshDerived(hero);
+
+  // Spells: new slots, and suggestions to fill any new cantrips or spells. Existing picks stay.
+  const fresh = chooseSpells({ classId: hero.classId, cls, levelRow: row, level, mods: hero.mods, proficiency: hero.proficiency, chaos: false, landTerrain: '' });
+  if (fresh && !hero.spellcasting && !hero.overrides?.noSpells) {
+    hero.spellcasting = fresh;
+    notes.push('Starts casting spells: see the spell list.');
+  } else if (fresh && hero.spellcasting) {
+    const s = hero.spellcasting;
+    // Only what this level adds: spells someone removed on purpose don't come back.
+    const prevRow = cls.levels[level - 2] ?? {};
+    const cantripGain = Math.max(0, (row.cantrips ?? 0) - (prevRow.cantrips ?? 0));
+    let missing = Math.max(0, fresh.count - (s.count ?? fresh.count));
+    Object.assign(s, { slots: fresh.slots, count: fresh.count, knowsSpells: fresh.knowsSpells, spellbookSize: fresh.spellbookSize });
+    s.alwaysPrepared = [...new Set([...(s.alwaysPrepared ?? []), ...fresh.alwaysPrepared])];
+    const newCantrips = fresh.cantrips.filter((id) => !s.cantrips.includes(id)).slice(0, cantripGain);
+    s.cantrips.push(...newCantrips);
+    const mine = new Set(Object.values(s.byLevel).flat());
+    const newSpells = [];
+    for (const [spellLevel, ids] of Object.entries(fresh.byLevel).sort((a, b) => b[0] - a[0])) {
+      for (const id of ids) {
+        if (missing <= 0 || mine.has(id)) continue;
+        (s.byLevel[spellLevel] ??= []).push(id);
+        mine.add(id);
+        newSpells.push(id);
+        missing -= 1;
+      }
+    }
+    const name = (id) => data.rules.spells[id]?.name ?? id;
+    notes.push(`Spell slots: ${s.slots.map(([l, n]) => `${n}× ${ordinal(l)}`).join(', ')}.`);
+    if (newCantrips.length || newSpells.length) {
+      notes.push(`Suggested new ${newSpells.length ? 'spells' : 'cantrips'}: ${[...newCantrips, ...newSpells].map(name).join(', ')} (swap them in Edit anything).`);
+    }
+    refreshDerived(hero);
+  }
+  return notes;
 }
 
 /* Sheet rendering */
@@ -422,7 +494,10 @@ function renderSheet(hero, options = {}) {
         <p class="hero-line">Level ${hero.level} ${entryLink('races', hero.raceId, hero.raceName)} ${entryLink('classes', hero.classId, hero.className)}${
           subclassLabel(hero) ? ` · ${entryLink('subclasses', hero.subclass?.id, subclassLabel(hero))}` : ''}${hero.alignment ? ` · ${escapeHtml(hero.alignment)}` : ''}</p>
         <p class="hero-build">${subtitle}</p>
-        <button class="button button--secondary button--small hero-edit-button" data-edit-hero>✎ Edit anything</button>
+        <div class="hero-edit-buttons">
+          <button class="button button--secondary button--small" data-edit-hero>✎ Edit anything</button>
+          <button class="button button--secondary button--small" data-level-up${hero.level >= 20 ? ' disabled' : ''}>⬆ Level up</button>
+        </div>
       </div>
       <div class="vitals">
         <div class="vital"><strong>${hero.armorClass}</strong><span>Armor Class</span></div>
@@ -589,6 +664,21 @@ export function initHero() {
       editing = true;
       showHero(currentHero);
       sheet.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (event.target.closest('[data-level-up]')) {
+      const notes = levelUp(currentHero);
+      updatePartyMember(currentHero);
+      showHero(currentHero);
+      sheet.insertAdjacentHTML('afterbegin', `<div class="panel level-up-notes" role="status">
+        <strong>Level ${currentHero.level}!</strong>
+        <ul>${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
+        <button class="text-button" data-dismiss-notes>Got it</button>
+      </div>`);
+      return;
+    }
+    if (event.target.closest('[data-dismiss-notes]')) {
+      event.target.closest('.level-up-notes').remove();
       return;
     }
     const action = event.target.closest('[data-edit-action]')?.dataset.editAction;

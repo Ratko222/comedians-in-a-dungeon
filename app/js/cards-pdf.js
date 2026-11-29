@@ -1,5 +1,5 @@
 import { lines, texts } from './book.js';
-import { COLOR, PAGE, SheetWriter, drawFooters, imageAsPng, loadJsPdf, saveFile } from './export-pdf.js';
+import { COLOR, PAGE, drawFooters, imageAsPng, newSheet, saveFile } from './export-pdf.js';
 
 const TONES = {
   gold: [232, 194, 58],
@@ -73,8 +73,7 @@ function audienceCards() {
 export async function buildCardsPdf() {
   const cards = audienceCards();
   const wildMagic = texts('show.wildMagic');
-  const JsPdf = await loadJsPdf();
-  const sheet = new SheetWriter(JsPdf);
+  const sheet = await newSheet();
   sheet.doc.setProperties({ title: 'Audience cards', creator: 'Comedians in a Dungeon' });
   const art = Object.fromEntries(await Promise.all(
     [...new Set(cards.map((c) => c.art))].map(async (id) => [id, await imageAsPng(`assets/characters/${id}.webp`, 240).catch(() => null)]),

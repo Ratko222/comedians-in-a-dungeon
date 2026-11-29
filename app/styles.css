@@ -1663,7 +1663,10 @@ main { max-width: 1320px; margin: 0 auto; padding: 20px var(--gutter) 60px; }
 .hero-name__input:focus { outline: none; border-bottom-style: solid; }
 
 /* Hero editor: every part of a hero can be changed */
-.hero-edit-button { margin-top: 8px; }
+.hero-edit-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.level-up-notes { margin-bottom: 14px; border-color: var(--gold); box-shadow: 0 0 0 3px light-dark(#e8c23a44, #e8c23a33), var(--shadow); }
+.level-up-notes strong { color: var(--red); font: 800 22px var(--font-display); }
+.level-up-notes ul { margin: 6px 0; padding-left: 20px; }
 .hero-editor { display: grid; gap: 14px; }
 .hero-editor__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 64px; z-index: 5; }
 .hero-editor__title { margin: 0; color: var(--red); font: 800 28px/1.1 var(--font-display); }
@@ -1704,3 +1707,20 @@ main { max-width: 1320px; margin: 0 auto; padding: 20px var(--gutter) 60px; }
   .edit-attack > label:first-child, .edit-attack > label:last-of-type { grid-column: 1 / -1; }
   .hero-editor__bar { top: 100px; }
 }
+
+/* Run sheet: legendary actions, monster spells, condition rounds */
+.fighter__legendary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.legendary-pips { margin-right: 4px; color: var(--muted); font-size: 13px; }
+.legendary-pips strong { color: var(--gold); letter-spacing: 2px; }
+.attack-button--legendary { border-color: var(--gold) !important; }
+.attack-button:disabled { opacity: 0.45; cursor: default; }
+.fighter__spells { margin-top: 8px; font-size: 14px; }
+.fighter__spells summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.fighter__spells ul { margin: 6px 0 0; padding-left: 18px; }
+.fighter__spells li { margin: 3px 0; }
+.slot-pips { padding: 0 4px; border: 0; background: none; color: var(--gold); font-size: 14px; letter-spacing: 1px; cursor: pointer; }
+.condition__rounds { min-width: 26px; font-size: 12px; font-weight: 700; }
+
+/* Show recap */
+.recap { margin: 10px 0 4px; padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel-alt); }
+.recap__text { margin: 0 0 10px; white-space: pre-wrap; font: 14px/1.5 var(--font-ui); }

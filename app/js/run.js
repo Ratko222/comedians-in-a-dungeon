@@ -5,12 +5,38 @@ import { findEncounter } from './encounters.js';
 import { party } from './party.js';
 import { makeRidiculous } from './ridiculous.js';
 import { playRollSound } from './sound.js';
-import { $, escapeHtml, signed, storage } from './util.js';
+import { $, downloadFile, escapeHtml, ordinal, signed, storage } from './util.js';
 
 // The DM's live state for a show: scenes, the current fight and the crowd's once-per-show calls.
-const blank = () => ({ round: 1, active: 0, fighters: [], log: [], show: null, crowd20: false, crowd1: false, players: null });
+const blank = () => ({ round: 1, active: 0, fighters: [], log: [], show: null, crowd20: false, crowd1: false, players: null, stats: null });
+
+// What happened tonight, for the show recap. Collected as it happens; reset when a new show loads.
+const newStats = () => ({ started: new Date().toISOString(), nat20: [], nat1: [], biggest: null, down: [], defeated: [], wild: [] });
+const stats = () => (run.stats ??= newStats());
 let run = { ...blank(), ...storage.read('run', {}) };
 const save = () => storage.write('run', run);
+
+// Undo: a snapshot before every change on the run sheet (fight state only, not the show plan).
+const undoStack = [];
+const snapshot = () => JSON.stringify({ round: run.round, active: run.active, fighters: run.fighters, log: run.log });
+function undo() {
+  const last = undoStack.pop();
+  if (!last) return;
+  Object.assign(run, JSON.parse(last));
+  save();
+  render();
+}
+// Wrap an event handler so whatever it changes can be undone.
+const undoable = (handler) => (event) => {
+  const before = snapshot();
+  handler(event);
+  if (snapshot() !== before) {
+    undoStack.push(before);
+    if (undoStack.length > 40) undoStack.shift();
+    const button = document.querySelector('#undo');
+    if (button) button.disabled = false;
+  }
+};
 
 const DEFAULT_PLAYERS = [
   { name: 'Player 1', ac: 13, hp: 20, dexMod: 1 },
@@ -66,16 +92,55 @@ export function startFight(encounter) {
 
 /* Turns, damage, attacks */
 
+// Conditions with a round count tick down as each new round starts.
+function tickConditions() {
+  for (const f of run.fighters) {
+    for (const [id, rounds] of Object.entries(f.conditionRounds ?? {})) {
+      if (rounds > 1) f.conditionRounds[id] = rounds - 1;
+      else {
+        delete f.conditionRounds[id];
+        f.conditions = f.conditions.filter((c) => c !== id);
+        const name = data.byKey.get(`conditions--${id}`)?.name ?? id;
+        run.log.unshift({ text: `${f.name} is no longer ${name.toLowerCase()}.` });
+      }
+    }
+  }
+}
+
 function nextTurn(step = 1) {
   const count = run.fighters.length;
   if (!count) return;
   for (let tries = 0; tries < count; tries++) {
     let next = run.active + step;
-    if (next >= count) { next = 0; run.round += 1; }
+    if (next >= count) { next = 0; run.round += 1; tickConditions(); }
     if (next < 0) { next = count - 1; run.round = Math.max(1, run.round - 1); }
     run.active = next;
     if (alive(run.fighters[next]) || run.fighters[next].side === 'hero') break;
   }
+  // Legendary actions come back at the start of the monster's own turn.
+  const now = run.fighters[run.active];
+  const legendary = now?.side === 'monster' ? monsterById(now.monsterId)?.legendary : null;
+  if (legendary) now.legendaryLeft = legendary.count;
+  save();
+  render();
+}
+
+function legendaryAction(id, index, targetId) {
+  const f = fighter(id);
+  const monster = f && monsterById(f.monsterId);
+  const action = monster?.legendary?.actions[index];
+  if (!action) return;
+  const left = f.legendaryLeft ?? monster.legendary.count;
+  if (action.cost > left) return;
+  if (action.action) {
+    const target = fighter(targetId);
+    if (!target || !alive(target)) return;
+    f.legendaryLeft = left - action.cost;
+    monsterAttack(id, action.action, targetId, `${action.name} (legendary)`);
+    return;
+  }
+  f.legendaryLeft = left - action.cost;
+  run.log.unshift({ text: `${f.name} uses ${action.name} (legendary): ${action.text}` });
   save();
   render();
 }
@@ -83,7 +148,9 @@ function nextTurn(step = 1) {
 function changeHp(id, amount) {
   const f = fighter(id);
   if (!f) return;
+  const before = f.hp;
   f.hp = Math.max(0, Math.min(f.maxHp, f.hp + amount));
+  if (before > 0 && f.hp === 0) (f.side === 'hero' ? stats().down : stats().defeated).push(f.name);
   save();
   render();
 }
@@ -127,7 +194,7 @@ function attackOnce(attacker, action, target) {
   };
 }
 
-function monsterAttack(attackerId, actionName, targetId) {
+function monsterAttack(attackerId, actionName, targetId, label = null) {
   const attacker = fighter(attackerId);
   const monster = monsterById(attacker?.monsterId);
   if (!monster) return;
@@ -144,8 +211,14 @@ function monsterAttack(attackerId, actionName, targetId) {
     const effects = monster.multiattack.filter(({ name }) => !monster.actions.some((a) => a.name === name)).map(({ name }) => name);
     if (effects.length) results.push({ text: `${attacker.name} also uses ${effects.join(' and ')}: check the monster’s entry for what it does.`, natural: null });
   }
+  for (const r of results) {
+    if (r.natural === 20) stats().nat20.push(r.text);
+    if (r.natural === 1) stats().nat1.push(r.text);
+    if (r.damage && r.damage > (stats().biggest?.damage ?? 0)) stats().biggest = { damage: r.damage, text: r.text };
+  }
   const natural = results.find((r) => r.natural === 20) ? 20 : results.every((r) => r.natural === 1) ? 1 : null;
   playRollSound(natural);
+  if (label) results.forEach((r) => (r.text = `${label}: ${r.text}`));
   run.log.unshift(...results.reverse().map((r) => ({ ...r, applied: false })));
   run.log = run.log.slice(0, 30);
   save();
@@ -197,6 +270,8 @@ function rollWildMagic() {
   const result = rollOnTable('show.wildMagic');
   if (!result) return showBanner('Wild magic', 'The wild magic table is empty. Add lines in Settings.');
   playRollSound(null);
+  stats().wild.push(result.text);
+  save();
   showBanner(`Wild magic: ${result.value} of ${result.size}`, result.text, 'is-wild', lineHtml(result));
 }
 
@@ -240,6 +315,7 @@ const unpackFight = (fight) => ({
 
 export function loadShow(plan) {
   run.show = { ...plan, startedAt: null, done: [] };
+  run.stats = newStats();
   save();
   render();
 }
@@ -249,11 +325,55 @@ const clock = (ms) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
 
+/* The show recap: what happened tonight, ready to post or to read out next time. */
+
+let recapOpen = false;
+
+export function showRecap() {
+  const s = stats();
+  const date = new Date(s.started).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  const answers = run.show?.answers ?? [];
+  const heroes = [...new Set([...run.fighters.filter((f) => f.side === 'hero').map((f) => f.name), ...s.down])];
+  const list = (items, max = 3) => items.slice(0, max).map((t) => `  • ${t}`).join('\n') + (items.length > max ? `\n  • …and ${items.length - max} more` : '');
+  const count = (items, one, many) => `${items.length} ${items.length === 1 ? one : many}`;
+  const party = answers.find((a) => /party/i.test(a))?.split(': ').slice(1).join(': ');
+
+  const out = [`COMEDIANS IN A DUNGEON · ${date}`, run.show?.title ?? 'Tonight’s show', ''];
+  if (answers.length) out.push('The crowd decided', ...answers.map((a) => `  • ${a}`), '');
+  if (heroes.length) out.push(`The heroes: ${heroes.join(', ')}`, '');
+  const moments = [];
+  if (s.nat20.length) moments.push(`${count(s.nat20, 'natural 20', 'natural 20s')}:\n${list(s.nat20)}`);
+  if (s.nat1.length) moments.push(`${count(s.nat1, 'natural 1', 'natural 1s')}:\n${list(s.nat1)}`);
+  if (s.biggest) moments.push(`Biggest hit: ${s.biggest.text.replace(/ Apply \d+$/, '')}`);
+  if (s.down.length) moments.push(`Went down: ${[...new Set(s.down)].join(', ')}`);
+  if (s.defeated.length) moments.push(`Monsters defeated: ${s.defeated.length} (${[...new Set(s.defeated.map((n) => n.replace(/ \d+$/, '')))].join(', ')})`);
+  if (s.wild.length) moments.push(`Wild magic:\n${list(s.wild, 2)}`);
+  const crowd = [run.crowd20 && 'its 20', run.crowd1 && 'its 1'].filter(Boolean);
+  if (crowd.length) moments.push(`The crowd spent ${crowd.join(' and ')}.`);
+  if (moments.length) out.push('Big moments', ...moments.map((m) => `  ${m}`), '');
+  const callback = [party && `the party called ${party}`, s.down[0] && `${s.down[0]} hit the floor`, s.nat20.length && `${count(s.nat20, 'natural 20', 'natural 20s')}`]
+    .filter(Boolean);
+  out.push(`Last time on Comedians in a Dungeon: ${callback.length ? `${callback.join(', ')}.` : 'chaos, mostly.'}`);
+  return out.join('\n');
+}
+
+function recapPanel() {
+  return `<div class="recap">
+    <pre class="recap__text" id="recap-text">${escapeHtml(showRecap())}</pre>
+    <div class="button-row">
+      <button class="button button--small" id="recap-copy">Copy</button>
+      <button class="button button--secondary button--small" id="recap-download">Download as text</button>
+    </div>
+  </div>`;
+}
+
 function renderShow() {
   const show = run.show;
   if (!show) {
+    const hasStats = run.stats && (run.stats.nat20.length || run.stats.defeated.length || run.stats.down.length);
     return `<section class="run-section"><h3>Tonight’s show</h3>
-      <p class="hint">Plan a show in the Story tab (choose “One-hour bar show”) and send it here. Or build any encounter and press “Run this fight”.</p></section>`;
+      <p class="hint">Plan a show in the Story tab (choose “One-hour bar show”) and send it here. Or build any encounter and press “Run this fight”.</p>
+      ${hasStats ? `<button class="button button--secondary button--small" id="show-recap">Show recap</button>${recapOpen ? recapPanel() : ''}` : ''}</section>`;
   }
   const elapsed = show.startedAt ? Date.now() - show.startedAt : 0;
   const minute = elapsed / 60000;
@@ -271,7 +391,9 @@ function renderShow() {
       <h3>${escapeHtml(show.title)}</h3>
       <span class="show-clock" id="show-clock">${clock(elapsed)}</span>
       <button class="button button--small" id="show-timer">${show.startedAt ? 'Restart clock' : 'Start the show'}</button>
+      <button class="button button--secondary button--small" id="show-recap">Show recap</button>
     </div>
+    ${recapOpen ? recapPanel() : ''}
     ${show.answers?.length ? `<p class="hint">${show.answers.map(escapeHtml).join(' · ')}</p>` : ''}
     <ol class="beat-list">${beats}</ol>
   </section>`;
@@ -290,7 +412,8 @@ function fighterRow(f, index) {
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
   const conditions = f.conditions.map((id) => {
     const entry = data.byKey.get(`conditions--${id}`);
-    return `<span class="condition">${entryLink('conditions', id, entry?.name ?? id)}<button data-uncondition="${f.id}" data-condition="${id}" aria-label="Remove ${escapeHtml(entry?.name ?? id)}">×</button></span>`;
+    const rounds = f.conditionRounds?.[id];
+    return `<span class="condition">${entryLink('conditions', id, entry?.name ?? id)}<button class="condition__rounds" data-rounds="${f.id}" data-condition="${id}" title="How many rounds it lasts (tap to change)" aria-label="${rounds ? `${rounds} rounds left` : 'Lasts until removed'}; change">${rounds ? `${rounds}r` : '∞'}</button><button data-uncondition="${f.id}" data-condition="${id}" aria-label="Remove ${escapeHtml(entry?.name ?? id)}">×</button></span>`;
   }).join('');
 
   let attacks = '';
@@ -334,8 +457,42 @@ function fighterRow(f, index) {
         <select data-condition-for="${f.id}" aria-label="Add a condition to ${escapeHtml(f.name)}"><option value="">+ condition</option>${conditionOptions}</select>
       </div>
       ${attacks}
+      ${legendaryBlock(f, monster, targets)}
+      ${spellBlock(f, monster)}
     </div>
   </li>`;
+}
+
+function legendaryBlock(f, monster, targets) {
+  const legendary = monster?.legendary;
+  if (!legendary || !alive(f)) return '';
+  const left = f.legendaryLeft ?? legendary.count;
+  const pips = Array.from({ length: legendary.count }, (_, i) => (i < left ? '◆' : '◇')).join('');
+  const buttons = legendary.actions.map((a, i) => {
+    const needsTarget = Boolean(a.action);
+    const disabled = a.cost > left || (needsTarget && !targets.length);
+    return `<button class="attack-button attack-button--legendary" data-legendary="${f.id}" data-index="${i}"${disabled ? ' disabled' : ''} title="${escapeHtml(a.text)}">${escapeHtml(a.name)} <small>${a.cost > 1 ? `costs ${a.cost}` : '1'}</small></button>`;
+  }).join('');
+  return `<div class="fighter__legendary"><span class="legendary-pips" title="Legendary actions left this round (back on its turn)">Legendary <strong>${pips}</strong></span>${buttons}</div>`;
+}
+
+// Which monsters' spell lists are open, so redrawing the sheet doesn't snap them shut.
+const openSpells = new Set();
+
+function spellBlock(f, monster) {
+  const sc = monster?.spellcasting;
+  if (!sc || !alive(f)) return '';
+  const used = f.slotsUsed ?? {};
+  const byLevel = {};
+  for (const spell of sc.spells) (byLevel[spell.level] ??= []).push(spell);
+  const rows = Object.keys(byLevel).sort((a, b) => a - b).map((level) => {
+    const total = sc.slots?.[level] ?? 0;
+    const pips = total ? `<button class="slot-pips" data-slot="${f.id}" data-level="${level}" title="Tap to spend a slot">${Array.from({ length: total }, (_, i) => (i < total - (used[level] ?? 0) ? '◆' : '◇')).join('')}</button>` : '';
+    const names = byLevel[level].map((s) => `${entryLink('spells', s.id, s.name)}${s.usage ? ` <small>${escapeHtml(s.usage)}</small>` : ''}`).join(', ');
+    return `<li><strong>${Number(level) === 0 ? 'Cantrips' : ordinal(Number(level))}</strong> ${pips} ${names}</li>`;
+  }).join('');
+  const header = [sc.dc && `save DC ${sc.dc}`, sc.attack !== undefined && `spell attack ${signed(sc.attack)}`].filter(Boolean).join(' · ');
+  return `<details class="fighter__spells"${openSpells.has(f.id) ? ' open' : ''}><summary data-spells="${f.id}">${escapeHtml(sc.name)}${header ? ` · ${header}` : ''}</summary><ul>${rows}</ul></details>`;
 }
 
 function renderLog() {
@@ -362,6 +519,7 @@ function renderFight() {
       <span class="turn-bar__now">${escapeHtml(current?.name ?? '')}’s turn</span>
       <button class="button button--secondary" id="prev-turn" aria-label="Previous turn">◀</button>
       <button class="button" id="next-turn">Next turn ▶</button>
+      <button class="button button--secondary" id="undo"${undoStack.length ? '' : ' disabled'} title="Undo the last change">↶ Undo</button>
     </div>
     ${renderLog()}
     <ol class="fighter-list">${run.fighters.map(fighterRow).join('')}</ol>
@@ -476,8 +634,27 @@ export function initRun() {
   });
 
   root.addEventListener('click', (event) => {
+    if (event.target.closest('#undo')) undo();
+    if (event.target.closest('#show-recap')) {
+      recapOpen = !recapOpen;
+      render();
+    }
+    if (event.target.closest('#recap-copy')) {
+      navigator.clipboard?.writeText(showRecap()).then(() => (event.target.textContent = 'Copied'), () => {});
+    }
+    if (event.target.closest('#recap-download')) {
+      downloadFile(`Comedians in a Dungeon recap ${new Date().toISOString().slice(0, 10)}.txt`, new Blob([showRecap()], { type: 'text/plain' }));
+    }
+    const summary = event.target.closest('[data-spells]');
+    if (summary) {
+      const id = summary.dataset.spells;
+      if (summary.parentElement.open) openSpells.delete(id);
+      else openSpells.add(id);
+    }
+  });
+  root.addEventListener('click', undoable((event) => {
     const t = event.target.closest('button, [data-rename]');
-    if (!t) return;
+    if (!t || t.id === 'undo') return;
     const d = t.dataset;
     if (t.id === 'next-turn') nextTurn(1);
     else if (t.id === 'prev-turn') nextTurn(-1);
@@ -489,7 +666,23 @@ export function initRun() {
     else if (d.apply) applyLog(Number(d.apply));
     else if (d.applyHalf) applyLog(Number(d.applyHalf), true);
     else if (d.removeFighter) removeFighter(d.removeFighter);
-    else if (d.uncondition) { const f = fighter(d.uncondition); f.conditions = f.conditions.filter((c) => c !== d.condition); save(); render(); }
+    else if (d.legendary) legendaryAction(d.legendary, Number(d.index), root.querySelector(`[data-target-for="${d.legendary}"]`)?.value);
+    else if (d.rounds) {
+      const f = fighter(d.rounds);
+      const cycle = [undefined, 1, 2, 3, 10];
+      const next = cycle[(cycle.indexOf(f.conditionRounds?.[d.condition]) + 1) % cycle.length];
+      f.conditionRounds = { ...f.conditionRounds };
+      if (next) f.conditionRounds[d.condition] = next;
+      else delete f.conditionRounds[d.condition];
+      save();
+      render();
+    } else if (d.slot) {
+      const f = fighter(d.slot);
+      const total = monsterById(f.monsterId)?.spellcasting?.slots?.[d.level] ?? 0;
+      f.slotsUsed = { ...f.slotsUsed, [d.level]: ((f.slotsUsed?.[d.level] ?? 0) + 1) % (total + 1) };
+      save();
+      render();
+    } else if (d.uncondition) { const f = fighter(d.uncondition); f.conditions = f.conditions.filter((c) => c !== d.condition); save(); render(); }
     else if (d.silly) {
       const f = fighter(d.silly);
       const monster = monsterById(f.monsterId);
@@ -498,17 +691,17 @@ export function initRun() {
       save();
       render();
     } else if (d.rename) startRename(t);
-  });
+  }));
 
-  root.addEventListener('keydown', (event) => {
+  root.addEventListener('keydown', undoable((event) => {
     if (event.target.dataset.rename && event.key === 'Enter') startRename(event.target);
     if (event.target.dataset.hpInput && event.key === 'Enter') {
       const amount = Number(event.target.value);
       if (amount) changeHp(event.target.dataset.hpInput, -amount);
     }
-  });
+  }));
 
-  root.addEventListener('change', (event) => {
+  root.addEventListener('change', undoable((event) => {
     const t = event.target;
     const d = t.dataset;
     if (d.init) {
@@ -535,13 +728,13 @@ export function initRun() {
       const amount = Number(t.value);
       if (amount) changeHp(d.hpInput, -amount);
     }
-  });
+  }));
 
-  root.addEventListener('submit', (event) => {
+  root.addEventListener('submit', undoable((event) => {
     if (event.target.id !== 'add-fighter-form') return;
     event.preventDefault();
     addFighter(event.target);
-  });
+  }));
 
   // Keep the show clock ticking while the Run tab is open.
   setInterval(() => {

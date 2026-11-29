@@ -6,6 +6,7 @@ import {
   onBookChange, readBookFile, refreshShared, resetAllEdits, resetTable, saveTable, setSetting, setSharedSource,
   sharedSource, source, tableInfo, tableKeys,
 } from './book.js';
+import { lastBackup, makeBackup, readBackup, restoreBackup } from './backup.js';
 import { loadTemplate, removeTemplate, saveTemplate } from './template-store.js';
 import { $, $$, downloadFile, escapeHtml, storage } from './util.js';
 
@@ -178,8 +179,20 @@ async function loadTemplateFile(file) {
   }
 }
 
+/* Backup */
+
+let pendingRestore = null; // a backup read from a file, waiting for the second tap
+
+function renderBackup() {
+  const last = lastBackup();
+  $('#backup-status').textContent = pendingRestore
+    ? `Backup from ${new Date(pendingRestore.made).toLocaleString()} ready. Tap “Restore a backup” again to replace everything on this device with it.`
+    : last ? `Last backup: ${new Date(last).toLocaleString()}.` : 'No backup made on this device yet.';
+}
+
 export function renderSettings() {
   renderTemplate();
+  renderBackup();
   if (!currentKey || !tableKeys().includes(currentKey)) currentKey = tableKeys()[0];
   renderShow();
   renderShared();
@@ -287,6 +300,36 @@ export function initSettings() {
     resetAllEdits();
     status('#share-status', 'Back to the shared or app lines everywhere.');
     openTable(currentKey);
+  });
+
+  // Backup
+  $('#backup-make').addEventListener('click', async () => {
+    const backup = await makeBackup();
+    downloadFile(`comedians-in-a-dungeon-backup-${stamp()}.json`, jsonFile(backup));
+    renderBackup();
+  });
+  // Restoring replaces everything, so it takes two steps: pick the file, then confirm.
+  $('#backup-file').closest('label').addEventListener('click', async (event) => {
+    if (!pendingRestore) return;
+    event.preventDefault();
+    const backup = pendingRestore;
+    pendingRestore = null;
+    $('#backup-status').textContent = 'Restoring…';
+    await restoreBackup(backup);
+    location.reload();
+  });
+  $('#backup-file').addEventListener('change', async (event) => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file) return;
+    try {
+      pendingRestore = readBackup(await file.text());
+    } catch (error) {
+      pendingRestore = null;
+      $('#backup-status').textContent = error.message.startsWith('That isn') ? error.message : `Couldn’t read that file: ${error.message}`;
+      return;
+    }
+    renderBackup();
   });
 
   // Character sheet

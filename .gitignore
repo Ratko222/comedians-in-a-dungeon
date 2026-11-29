@@ -6,3 +6,5 @@ dist-offline/
 
 # Never commit the official character sheet (personal-use only)
 *CharacterSheet*.pdf
+test-results/
+playwright-report/
