@@ -1,5 +1,6 @@
 // Settings: the house book editor, sharing, Clean/Bar, and the crowd answer archive.
 // Everything here changes this device only, unless a shared list is set.
+import { countingAvailable, countingOn, setCounting } from './analytics.js';
 import { archiveCsv, archivedShows, removeShow } from './archive.js';
 import {
   allLines, clearMarks, editedTables, exportBook, exportCsv, getSetting, importBook, markList, markOf, mark, newNight,
@@ -211,6 +212,11 @@ export function editLine(key, text) {
 }
 
 export function initSettings() {
+  const counting = $('#counting-on');
+  counting.checked = countingOn();
+  counting.disabled = !countingAvailable();
+  if (!countingAvailable()) counting.closest('label').append(' (only on the published site)');
+  counting.addEventListener('change', () => setCounting(counting.checked));
   $('#table-picker').addEventListener('change', (event) => openTable(event.target.value));
 
   const list = $('#line-list');
@@ -286,10 +292,10 @@ export function initSettings() {
   // Share and back up
   $('#export-edits').addEventListener('click', () => {
     if (!editedTables().length) return status('#share-status', 'Nothing edited on this device yet.');
-    downloadFile(`dungeon-lines-edits-${stamp()}.json`, jsonFile(exportBook({ onlyEdits: true })));
+    downloadFile(`dungeon-lines-edits-${stamp()}.json`, jsonFile(exportBook({ onlyEdits: true })), 'lines-edits');
   });
-  $('#export-all').addEventListener('click', () => downloadFile(`dungeon-lines-${stamp()}.json`, jsonFile(exportBook())));
-  $('#export-csv').addEventListener('click', () => downloadFile(`dungeon-lines-${stamp()}.csv`, csvFile(exportCsv())));
+  $('#export-all').addEventListener('click', () => downloadFile(`dungeon-lines-${stamp()}.json`, jsonFile(exportBook()), 'lines-json'));
+  $('#export-csv').addEventListener('click', () => downloadFile(`dungeon-lines-${stamp()}.csv`, csvFile(exportCsv()), 'lines-csv'));
   $('#import-file').addEventListener('change', (event) => {
     const [file] = event.target.files;
     if (file) importFile(file);
@@ -305,7 +311,7 @@ export function initSettings() {
   // Backup
   $('#backup-make').addEventListener('click', async () => {
     const backup = await makeBackup();
-    downloadFile(`comedians-in-a-dungeon-backup-${stamp()}.json`, jsonFile(backup));
+    downloadFile(`comedians-in-a-dungeon-backup-${stamp()}.json`, jsonFile(backup), 'backup');
     renderBackup();
   });
   // Restoring replaces everything, so it takes two steps: pick the file, then confirm.
@@ -350,14 +356,14 @@ export function initSettings() {
   // Feedback and archive
   $('#export-marks').addEventListener('click', () => {
     const rows = [['table', 'line', 'love', 'cut'], ...markList().map((m) => [m.label, m.text, m.love, m.cut ? 'yes' : ''])];
-    downloadFile(`dungeon-cut-and-love-${stamp()}.csv`, csvFile(rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')));
+    downloadFile(`dungeon-cut-and-love-${stamp()}.csv`, csvFile(rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')), 'cut-and-love');
   });
   $('#clear-marks').addEventListener('click', () => {
     clearMarks();
     renderMarks();
     openTable(currentKey);
   });
-  $('#export-archive').addEventListener('click', () => downloadFile(`dungeon-crowd-answers-${stamp()}.csv`, csvFile(archiveCsv())));
+  $('#export-archive').addEventListener('click', () => downloadFile(`dungeon-crowd-answers-${stamp()}.csv`, csvFile(archiveCsv()), 'crowd-answers'));
   $('#archive-list').addEventListener('click', (event) => {
     const id = event.target.dataset.removeShow;
     if (!id) return;

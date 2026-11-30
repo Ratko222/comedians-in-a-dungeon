@@ -1,3 +1,5 @@
+import { countEvent } from './analytics.js';
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 
 // The offline single-file build embeds images and data in window.__OFFLINE__.
@@ -12,7 +14,9 @@ export function bufferToBase64(buffer) {
 }
 
 // Hand the viewer a file (PDFs, exports).
-export function downloadFile(name, blob) {
+/** Saves a file. `kind` names it for the download counts (never the file name, which can hold a hero's name). */
+export function downloadFile(name, blob, kind = null) {
+  if (kind) countEvent(`download-${kind}`, `Download: ${kind}`);
   const url = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(link);

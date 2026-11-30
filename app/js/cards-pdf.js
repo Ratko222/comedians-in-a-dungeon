@@ -111,7 +111,7 @@ export async function buildCardsPdf() {
 
 export async function exportCardsPdf() {
   try {
-    saveFile('Comedians in a Dungeon - audience cards.pdf', await buildCardsPdf());
+    saveFile('Comedians in a Dungeon - audience cards.pdf', await buildCardsPdf(), 'audience-cards');
     return 'Cards saved.';
   } catch (error) {
     console.error(error);

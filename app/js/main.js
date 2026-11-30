@@ -1,3 +1,4 @@
+import { countVisit } from './analytics.js';
 import { CAST, characterImage } from './art.js';
 import { refreshSharedIfDue } from './book.js';
 import { initCrowd, showCrowdTab } from './crowd.js';
@@ -79,6 +80,7 @@ async function start() {
   initRun();
   initCrowd();
   initInstall();
+  countVisit('/');
   initSettings();
   initLineMenu();
   refreshSharedIfDue();

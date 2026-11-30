@@ -1,3 +1,4 @@
+import { countEvent } from './analytics.js';
 import { $ } from './util.js';
 
 // Browsers that support installing web apps (Chrome, Edge, Android) offer it through
@@ -14,7 +15,10 @@ export function initInstall() {
     offer = event;
     button.hidden = false;
   });
-  addEventListener('appinstalled', () => (button.hidden = true));
+  addEventListener('appinstalled', () => {
+    button.hidden = true;
+    countEvent('install', 'Installed the app');
+  });
   button.addEventListener('click', async () => {
     if (!offer) return;
     offer.prompt();

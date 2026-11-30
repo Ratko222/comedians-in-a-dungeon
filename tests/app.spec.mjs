@@ -48,6 +48,19 @@ test.describe('screens', () => {
   }
 });
 
+test.describe('visit counts', () => {
+  test('nothing is counted from a local copy', async ({ page }) => {
+    const counted = [];
+    page.on('request', (r) => { if (r.url().includes('goatcounter')) counted.push(r.url()); });
+    await openHero(page);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-pdf')]);
+    await download.path();
+    expect(counted).toEqual([]);
+    await page.evaluate(() => { location.hash = 'settings'; });
+    expect(await page.isDisabled('#counting-on')).toBe(true);
+  });
+});
+
 test.describe('rules', () => {
   test('generated heroes follow the rules at every class and level', async ({ page }) => {
     test.setTimeout(180_000);

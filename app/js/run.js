@@ -643,7 +643,7 @@ export function initRun() {
       navigator.clipboard?.writeText(showRecap()).then(() => (event.target.textContent = 'Copied'), () => {});
     }
     if (event.target.closest('#recap-download')) {
-      downloadFile(`Comedians in a Dungeon recap ${new Date().toISOString().slice(0, 10)}.txt`, new Blob([showRecap()], { type: 'text/plain' }));
+      downloadFile(`Comedians in a Dungeon recap ${new Date().toISOString().slice(0, 10)}.txt`, new Blob([showRecap()], { type: 'text/plain' }), 'recap');
     }
     const summary = event.target.closest('[data-spells]');
     if (summary) {

@@ -1,4 +1,5 @@
 // The audience page. Phones open join.html?room=CODE from the DM's QR code.
+import { countVisit } from './analytics.js';
 import { cleanCode, joinRoom } from './live.js';
 import { playRollSound } from './sound.js';
 import { escapeHtml } from './util.js';
@@ -84,6 +85,7 @@ async function join(code) {
 }
 
 const code = cleanCode(new URLSearchParams(location.search).get('room'));
+countVisit('/join');
 if (code) {
   join(code);
 } else {

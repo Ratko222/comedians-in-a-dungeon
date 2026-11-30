@@ -603,15 +603,15 @@ export async function exportHeroPdf(hero, rawOptions) {
       const template = await loadTemplate();
       if (!template) return 'Load the official sheet PDF in Settings → Character sheet first.';
       const { buildOfficialSheet } = await import('./official-sheet.js');
-      saveFile(fileName(hero, 'official'), await buildOfficialSheet(hero, template.bytes, options));
+      saveFile(fileName(hero, 'official'), await buildOfficialSheet(hero, template.bytes, options), 'sheet-official');
       return 'PDF saved.';
     }
     if (options?.style === 'player') {
-      saveFile(fileName(hero, 'player'), await buildHeroPdf(hero, options));
+      saveFile(fileName(hero, 'player'), await buildHeroPdf(hero, options), 'sheet-player');
       return 'PDF saved.';
     }
     const { buildClassicSheet } = await import('./classic-sheet.js');
-    saveFile(fileName(hero, 'classic'), await buildClassicSheet(hero, options));
+    saveFile(fileName(hero, 'classic'), await buildClassicSheet(hero, options), 'sheet-classic');
     return 'PDF saved.';
   } catch (error) {
     console.error(error);

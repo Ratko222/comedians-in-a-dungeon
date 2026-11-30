@@ -82,6 +82,10 @@ tools/               build scripts
 tests/               end-to-end tests (Playwright)
 ```
 
+## Visit counts
+
+The published site counts visits, installs (visits from the installed app show as `/ (installed app)`, plus an `install` event) and downloads (`download-sheet-classic`, `download-audience-cards`, `download-recap` and so on) with [GoatCounter](https://www.goatcounter.com). It sets no cookies and never sends file or hero names. Counts only come from `ratko222.github.io`: local copies, tests and the offline file send nothing, and anyone can switch counting off in Settings → Visit counts. The dashboard is at https://comedians-in-a-dungeon.goatcounter.com; to use your own, change `SITE` and `HOSTS` in `app/js/analytics.js`.
+
 ## Licence
 
 The app's code and the house book are released under the [MIT License](LICENSE).
